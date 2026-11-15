@@ -14,7 +14,7 @@ class WalkRepository(context: Context) {
     }
 
     fun loadState(): AppState {
-        val raw = prefs.getString(KEY, null) ?: return AppState(offers = DEFAULT_REWARDS)
+        val raw = prefs.getString(KEY, null) ?: return AppState(applicationWindows = DEFAULT_APPLICATION_WINDOWS)
         return try {
             val json = JSONObject(raw)
             val daysMap = mutableMapOf<String, DayData>()
@@ -22,36 +22,41 @@ class WalkRepository(context: Context) {
                 val daysObj = json.getJSONObject("days")
                 daysObj.keys().forEach { key ->
                     val dObj = daysObj.getJSONObject(key)
+                    val entriesList = mutableListOf<StepEntry>()
+                    if (dObj.has("entries")) {
+                        val eArr = dObj.getJSONArray("entries")
+                        for (j in 0 until eArr.length()) {
+                            val eObj = eArr.getJSONObject(j)
+                            val srcStr = eObj.optString("source", "SYSTEM")
+                            val src = if (srcStr == "DEMO") StepSource.DEMO else StepSource.SYSTEM
+                            entriesList.add(
+                                StepEntry(
+                                    steps = eObj.optInt("steps", 0),
+                                    source = src,
+                                    timestamp = eObj.optLong("timestamp", System.currentTimeMillis())
+                                )
+                            )
+                        }
+                    }
+
+                    val totalSteps = dObj.optInt("steps", 0)
+                    val counted = dObj.optInt("countedSteps", Math.min(totalSteps, 20000))
+
                     daysMap[key] = DayData(
-                        steps = dObj.optInt("steps", 0),
-                        pts = dObj.optInt("pts", 0)
+                        date = key,
+                        steps = totalSteps,
+                        countedSteps = counted,
+                        pts = dObj.optInt("pts", counted / 100),
+                        baselineSensorSteps = dObj.optDouble("baselineSensorSteps", -1.0).toFloat(),
+                        rawSensorSteps = dObj.optDouble("rawSensorSteps", 0.0).toFloat(),
+                        isEstimated = dObj.optBoolean("isEstimated", false),
+                        finalized = dObj.optBoolean("finalized", false),
+                        entries = entriesList
                     )
                 }
             }
 
             val balance = json.optInt("balance", 0)
-
-            val couponsList = mutableListOf<Coupon>()
-            if (json.has("coupons")) {
-                val cArray = json.getJSONArray("coupons")
-                for (i in 0 until cArray.length()) {
-                    val cObj = cArray.getJSONObject(i)
-                    couponsList.add(
-                        Coupon(
-                            id = cObj.optString("id", ""),
-                            name = cObj.optString("name", ""),
-                            by = cObj.optString("by", ""),
-                            code = cObj.optString("code", ""),
-                            cost = cObj.optInt("cost", 0),
-                            mid = cObj.optString("mid", ""),
-                            exp = cObj.optLong("exp", 0L),
-                            used = cObj.optBoolean("used", false),
-                            open = cObj.optBoolean("open", true),
-                            usedAt = if (cObj.has("usedAt") && !cObj.isNull("usedAt")) cObj.optLong("usedAt") else null
-                        )
-                    )
-                }
-            }
 
             var consentState: ConsentState? = null
             if (json.has("consent") && !json.isNull("consent")) {
@@ -61,8 +66,6 @@ class WalkRepository(context: Context) {
                     at = cObj.optLong("at", System.currentTimeMillis()),
                     adult = cObj.optBoolean("adult", true),
                     steps = cObj.optBoolean("steps", true),
-                    reports = cObj.optBoolean("reports", false),
-                    surveys = cObj.optBoolean("surveys", false),
                     mood = cObj.optBoolean("mood", false)
                 )
             }
@@ -76,39 +79,106 @@ class WalkRepository(context: Context) {
             }
 
             val give = json.optInt("give", 0)
+            val lastKnownDate = if (json.has("lastKnownDate") && !json.isNull("lastKnownDate")) json.optString("lastKnownDate") else null
+            val simulatedDateOffsetDays = json.optInt("simulatedDateOffsetDays", 0)
 
-            val offersList = mutableListOf<Offer>()
-            if (json.has("offers")) {
-                val oArray = json.getJSONArray("offers")
-                for (i in 0 until oArray.length()) {
-                    val oObj = oArray.getJSONObject(i)
-                    offersList.add(
-                        Offer(
-                            id = oObj.optString("id", ""),
-                            name = oObj.optString("name", ""),
-                            by = oObj.optString("by", ""),
-                            cost = oObj.optInt("cost", 0),
-                            pre = oObj.optString("pre", "XX"),
-                            active = oObj.optBoolean("active", true),
-                            merchantId = if (oObj.has("merchantId") && !oObj.isNull("merchantId")) oObj.optString("merchantId") else null
+            val reviewedWeeks = mutableSetOf<String>()
+            if (json.has("reviewedWeekIds")) {
+                val rArr = json.getJSONArray("reviewedWeekIds")
+                for (i in 0 until rArr.length()) {
+                    reviewedWeeks.add(rArr.getString(i))
+                }
+            }
+
+            val helpRequestsList = mutableListOf<HelpRequest>()
+            if (json.has("helpRequests")) {
+                val hArr = json.getJSONArray("helpRequests")
+                for (i in 0 until hArr.length()) {
+                    val hObj = hArr.getJSONObject(i)
+                    val helpTypeStr = hObj.optString("helpNeeded", HelpType.STUDY_APPLICATION.name)
+                    val helpNeeded = try { HelpType.valueOf(helpTypeStr) } catch (e: Exception) { HelpType.STUDY_APPLICATION }
+                    val statusStr = hObj.optString("status", RequestStatus.REQUESTED.name)
+                    val status = try { RequestStatus.valueOf(statusStr) } catch (e: Exception) { RequestStatus.REQUESTED }
+
+                    val slotTimestamp = if (hObj.has("slotTimestamp") && !hObj.isNull("slotTimestamp")) hObj.optLong("slotTimestamp") else null
+                    val attStr = hObj.optString("attendance", AttendanceStatus.PENDING.name)
+                    val attendance = try { AttendanceStatus.valueOf(attStr) } catch (e: Exception) { AttendanceStatus.PENDING }
+
+                    helpRequestsList.add(
+                        HelpRequest(
+                            id = hObj.optString("id", System.currentTimeMillis().toString()),
+                            firstName = hObj.optString("firstName", ""),
+                            phone = hObj.optString("phone", ""),
+                            guardianPhone = hObj.optString("guardianPhone", ""),
+                            helpNeeded = helpNeeded,
+                            institutionOrEmployer = hObj.optString("institutionOrEmployer", ""),
+                            deadline = hObj.optLong("deadline", System.currentTimeMillis()),
+                            slotTimestamp = slotTimestamp,
+                            attendance = attendance,
+                            consentNoted = hObj.optBoolean("consentNoted", true),
+                            status = status,
+                            createdAt = hObj.optLong("createdAt", System.currentTimeMillis())
                         )
                     )
                 }
             }
 
-            val finalOffers = if (offersList.isEmpty()) DEFAULT_REWARDS else offersList
+            val windowsList = mutableListOf<ApplicationWindow>()
+            if (json.has("applicationWindows")) {
+                val wArr = json.getJSONArray("applicationWindows")
+                for (i in 0 until wArr.length()) {
+                    val wObj = wArr.getJSONObject(i)
+                    val typeStr = wObj.optString("type", WindowType.INSTITUTION.name)
+                    val type = try { WindowType.valueOf(typeStr) } catch (e: Exception) { WindowType.INSTITUTION }
+
+                    val lList = mutableListOf<String>()
+                    if (wObj.has("linkedRequestIds")) {
+                        val lArr = wObj.getJSONArray("linkedRequestIds")
+                        for (j in 0 until lArr.length()) {
+                            lList.add(lArr.getString(j))
+                        }
+                    }
+
+                    windowsList.add(
+                        ApplicationWindow(
+                            id = wObj.optString("id", System.currentTimeMillis().toString()),
+                            title = wObj.optString("title", ""),
+                            type = type,
+                            institutionOrEmployer = wObj.optString("institutionOrEmployer", ""),
+                            startDate = wObj.optLong("startDate", System.currentTimeMillis()),
+                            closingDate = wObj.optLong("closingDate", System.currentTimeMillis() + 14 * 86400000L),
+                            description = wObj.optString("description", ""),
+                            linkedRequestIds = lList
+                        )
+                    )
+                }
+            }
+
+            val finalWindows = if (windowsList.isEmpty()) DEFAULT_APPLICATION_WINDOWS else windowsList
+
+            val stepsPerPrintedPage = json.optInt("stepsPerPrintedPage", 400)
+            val budgetCapRand = json.optDouble("budgetCapRand", 500.0).toFloat()
+            val costPerPageRand = json.optDouble("costPerPageRand", 0.50).toFloat()
+            val totalPagesPrinted = json.optInt("totalPagesPrinted", 0)
 
             AppState(
                 days = daysMap,
                 balance = balance,
-                coupons = couponsList,
                 consent = consentState,
                 mood = moodMap,
                 give = give,
-                offers = finalOffers
+                lastKnownDate = lastKnownDate,
+                simulatedDateOffsetDays = simulatedDateOffsetDays,
+                reviewedWeekIds = reviewedWeeks,
+                helpRequests = helpRequestsList,
+                applicationWindows = finalWindows,
+                stepsPerPrintedPage = stepsPerPrintedPage,
+                budgetCapRand = budgetCapRand,
+                costPerPageRand = costPerPageRand,
+                totalPagesPrinted = totalPagesPrinted
             )
         } catch (e: Exception) {
-            AppState(offers = DEFAULT_REWARDS)
+            AppState(applicationWindows = DEFAULT_APPLICATION_WINDOWS)
         }
     }
 
@@ -119,28 +189,27 @@ class WalkRepository(context: Context) {
             state.days.forEach { (k, v) ->
                 val dObj = JSONObject()
                 dObj.put("steps", v.steps)
+                dObj.put("countedSteps", v.countedSteps)
                 dObj.put("pts", v.pts)
+                dObj.put("baselineSensorSteps", v.baselineSensorSteps.toDouble())
+                dObj.put("rawSensorSteps", v.rawSensorSteps.toDouble())
+                dObj.put("isEstimated", v.isEstimated)
+                dObj.put("finalized", v.finalized)
+
+                val eArr = JSONArray()
+                v.entries.forEach { e ->
+                    val eObj = JSONObject()
+                    eObj.put("steps", e.steps)
+                    eObj.put("source", e.source.name)
+                    eObj.put("timestamp", e.timestamp)
+                    eArr.put(eObj)
+                }
+                dObj.put("entries", eArr)
+
                 daysObj.put(k, dObj)
             }
             json.put("days", daysObj)
             json.put("balance", state.balance)
-
-            val cArray = JSONArray()
-            state.coupons.forEach { c ->
-                val cObj = JSONObject()
-                cObj.put("id", c.id)
-                cObj.put("name", c.name)
-                cObj.put("by", c.by)
-                cObj.put("code", c.code)
-                cObj.put("cost", c.cost)
-                cObj.put("mid", c.mid)
-                cObj.put("exp", c.exp)
-                cObj.put("used", c.used)
-                cObj.put("open", c.open)
-                c.usedAt?.let { cObj.put("usedAt", it) }
-                cArray.put(cObj)
-            }
-            json.put("coupons", cArray)
 
             if (state.consent != null) {
                 val cObj = JSONObject()
@@ -148,8 +217,6 @@ class WalkRepository(context: Context) {
                 cObj.put("at", state.consent.at)
                 cObj.put("adult", state.consent.adult)
                 cObj.put("steps", state.consent.steps)
-                cObj.put("reports", state.consent.reports)
-                cObj.put("surveys", state.consent.surveys)
                 cObj.put("mood", state.consent.mood)
                 json.put("consent", cObj)
             } else {
@@ -161,24 +228,67 @@ class WalkRepository(context: Context) {
             json.put("mood", moodObj)
 
             json.put("give", state.give)
-
-            val oArray = JSONArray()
-            state.offers.forEach { o ->
-                val oObj = JSONObject()
-                oObj.put("id", o.id)
-                oObj.put("name", o.name)
-                oObj.put("by", o.by)
-                oObj.put("cost", o.cost)
-                oObj.put("pre", o.pre)
-                oObj.put("active", o.active)
-                o.merchantId?.let { oObj.put("merchantId", it) }
-                oArray.put(oObj)
+            if (state.lastKnownDate != null) {
+                json.put("lastKnownDate", state.lastKnownDate)
             }
-            json.put("offers", oArray)
+            json.put("simulatedDateOffsetDays", state.simulatedDateOffsetDays)
+
+            val rArr = JSONArray()
+            state.reviewedWeekIds.forEach { rArr.put(it) }
+            json.put("reviewedWeekIds", rArr)
+
+            val hArr = JSONArray()
+            state.helpRequests.forEach { req ->
+                val hObj = JSONObject()
+                hObj.put("id", req.id)
+                hObj.put("firstName", req.firstName)
+                hObj.put("phone", req.phone)
+                hObj.put("guardianPhone", req.guardianPhone)
+                hObj.put("helpNeeded", req.helpNeeded.name)
+                hObj.put("institutionOrEmployer", req.institutionOrEmployer)
+                hObj.put("deadline", req.deadline)
+                if (req.slotTimestamp != null) {
+                    hObj.put("slotTimestamp", req.slotTimestamp)
+                }
+                hObj.put("attendance", req.attendance.name)
+                hObj.put("consentNoted", req.consentNoted)
+                hObj.put("status", req.status.name)
+                hObj.put("createdAt", req.createdAt)
+                hArr.put(hObj)
+            }
+            json.put("helpRequests", hArr)
+
+            val wArr = JSONArray()
+            state.applicationWindows.forEach { win ->
+                val wObj = JSONObject()
+                wObj.put("id", win.id)
+                wObj.put("title", win.title)
+                wObj.put("type", win.type.name)
+                wObj.put("institutionOrEmployer", win.institutionOrEmployer)
+                wObj.put("startDate", win.startDate)
+                wObj.put("closingDate", win.closingDate)
+                wObj.put("description", win.description)
+
+                val lArr = JSONArray()
+                win.linkedRequestIds.forEach { lArr.put(it) }
+                wObj.put("linkedRequestIds", lArr)
+
+                wArr.put(wObj)
+            }
+            json.put("applicationWindows", wArr)
+
+            json.put("stepsPerPrintedPage", state.stepsPerPrintedPage)
+            json.put("budgetCapRand", state.budgetCapRand.toDouble())
+            json.put("costPerPageRand", state.costPerPageRand.toDouble())
+            json.put("totalPagesPrinted", state.totalPagesPrinted)
 
             prefs.edit().putString(KEY, json.toString()).apply()
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    fun clearState() {
+        prefs.edit().clear().apply()
     }
 }

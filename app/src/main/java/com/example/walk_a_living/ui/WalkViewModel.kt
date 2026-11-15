@@ -3,16 +3,22 @@ package com.example.walk_a_living.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.walk_a_living.data.AppRole
+import com.example.walk_a_living.config.AppConfig
+import com.example.walk_a_living.data.ApplicationWindow
 import com.example.walk_a_living.data.AppState
+import com.example.walk_a_living.data.AttendanceStatus
 import com.example.walk_a_living.data.ConsentState
-import com.example.walk_a_living.data.Coupon
-import com.example.walk_a_living.data.CouponVerificationResult
 import com.example.walk_a_living.data.DayData
-import com.example.walk_a_living.data.HealthConnectStatus
-import com.example.walk_a_living.data.Offer
+import com.example.walk_a_living.data.HelpRequest
+import com.example.walk_a_living.data.HelpType
+import com.example.walk_a_living.data.MidnightSnapshotWorker
+import com.example.walk_a_living.data.RequestStatus
+import com.example.walk_a_living.data.StepEntry
 import com.example.walk_a_living.data.StepRepository
+import com.example.walk_a_living.data.StepSource
 import com.example.walk_a_living.data.WalkRepository
+import com.example.walk_a_living.data.WeekData
+import com.example.walk_a_living.data.WindowType
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,7 +30,6 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import kotlin.random.Random
 
 class WalkViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = WalkRepository(application)
@@ -33,24 +38,20 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
     private val _appState = MutableStateFlow(repository.loadState())
     val appState: StateFlow<AppState> = _appState.asStateFlow()
 
-    private val _appRole = MutableStateFlow(AppRole.CUSTOMER)
-    val appRole: StateFlow<AppRole> = _appRole.asStateFlow()
-
     private val _toastFlow = MutableSharedFlow<String>()
     val toastFlow: SharedFlow<String> = _toastFlow.asSharedFlow()
 
-    private val _showConsentDialog = MutableStateFlow(false)
+    private val _showConsentDialog = MutableStateFlow(_appState.value.consent == null)
     val showConsentDialog: StateFlow<Boolean> = _showConsentDialog.asStateFlow()
 
-    val healthConnectStatus: StateFlow<HealthConnectStatus> = stepRepository.healthConnectStatus
-    val hasHealthPermission: StateFlow<Boolean> = stepRepository.hasPermission
+    val hasStepPermission: StateFlow<Boolean> = stepRepository.hasPermission
+    val isSensorAvailable: StateFlow<Boolean> = stepRepository.isSensorAvailable
 
     init {
         viewModelScope.launch {
-            stepRepository.updatePermissionState()
-            if (stepRepository.hasPermission.value) {
-                syncHealthConnectSteps()
-            }
+            MidnightSnapshotWorker.scheduleMidnightWorker(application)
+            checkStepPermissionAndStart()
+            checkDailyReset()
         }
     }
 
@@ -58,12 +59,17 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
         const val RATE = 100
         const val CAP = 20000
         const val GOAL = 10000
-        const val VALID_DAYS = 14
         const val GOAL_PTS = 1000
+        const val CONSENT_VERSION = "2026-09"
     }
 
-    fun todayKey(date: Date = Date()): String {
-        return SimpleDateFormat("yyyy-MM-dd", Locale.CANADA).format(date)
+    fun getTodayLocalDate(): String {
+        val cal = Calendar.getInstance()
+        val offset = _appState.value.simulatedDateOffsetDays
+        if (offset != 0) {
+            cal.add(Calendar.DAY_OF_YEAR, offset)
+        }
+        return SimpleDateFormat("yyyy-MM-dd", Locale.CANADA).format(cal.time)
     }
 
     private fun emitToast(msg: String) {
@@ -86,152 +92,197 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
         _showConsentDialog.value = false
     }
 
-    fun checkHealthPermissionState() {
-        viewModelScope.launch {
-            stepRepository.updatePermissionState()
-            if (stepRepository.hasPermission.value) {
-                syncHealthConnectSteps()
+    fun checkDailyReset(rawSensorSteps: Float = -1f) {
+        val todayStr = getTodayLocalDate()
+        val currentState = _appState.value
+        val lastDate = currentState.lastKnownDate
+
+        if (lastDate == null) {
+            val initialDay = DayData(
+                date = todayStr,
+                baselineSensorSteps = rawSensorSteps,
+                rawSensorSteps = if (rawSensorSteps >= 0f) rawSensorSteps else 0f
+            )
+            updateState { it.copy(
+                days = it.days + (todayStr to initialDay),
+                lastKnownDate = todayStr
+            ) }
+            return
+        }
+
+        if (todayStr != lastDate) {
+            val updatedDays = currentState.days.toMutableMap()
+            val lastDay = updatedDays[lastDate] ?: DayData(date = lastDate)
+
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.CANADA)
+            val lastCal = Calendar.getInstance().apply { time = sdf.parse(lastDate) ?: Date() }
+            val todayCal = Calendar.getInstance().apply { time = sdf.parse(todayStr) ?: Date() }
+            val diffMillis = todayCal.timeInMillis - lastCal.timeInMillis
+            val diffDays = (diffMillis / (1000 * 60 * 60 * 24)).toInt()
+
+            if (diffDays > 1) {
+                updatedDays[lastDate] = lastDay.copy(
+                    isEstimated = true,
+                    finalized = true
+                )
+            } else {
+                updatedDays[lastDate] = lastDay.copy(finalized = true)
+            }
+
+            val newDay = DayData(
+                date = todayStr,
+                steps = 0,
+                countedSteps = 0,
+                pts = 0,
+                baselineSensorSteps = rawSensorSteps,
+                rawSensorSteps = if (rawSensorSteps >= 0f) rawSensorSteps else 0f
+            )
+            updatedDays[todayStr] = newDay
+
+            updateState { it.copy(
+                days = updatedDays,
+                lastKnownDate = todayStr
+            ) }
+
+            emitToast("New day ($todayStr): Display reset to 0 steps. Total points & pot kept.")
+        }
+    }
+
+    fun onSensorStepsReceived(currentRawSteps: Float) {
+        checkDailyReset(currentRawSteps)
+        val todayStr = getTodayLocalDate()
+        val currentState = _appState.value
+        val todayData = currentState.days[todayStr] ?: DayData(date = todayStr, baselineSensorSteps = currentRawSteps)
+
+        val baseline = todayData.baselineSensorSteps
+        val lastRaw = todayData.rawSensorSteps
+
+        if (baseline < 0f) {
+            val updatedToday = todayData.copy(
+                baselineSensorSteps = currentRawSteps,
+                rawSensorSteps = currentRawSteps
+            )
+            updateState { it.copy(days = it.days + (todayStr to updatedToday)) }
+            return
+        }
+
+        if (currentRawSteps < baseline) {
+            val updatedToday = todayData.copy(
+                baselineSensorSteps = currentRawSteps,
+                rawSensorSteps = currentRawSteps
+            )
+            updateState { it.copy(days = it.days + (todayStr to updatedToday)) }
+            emitToast("Phone restart detected. Kept today's steps & reset sensor baseline.")
+            return
+        }
+
+        val delta = (currentRawSteps - Math.max(baseline, lastRaw)).toInt()
+        if (delta > 0 && delta < 10000) {
+            addSystemSteps(delta, currentRawSteps)
+        } else {
+            val updatedToday = todayData.copy(rawSensorSteps = currentRawSteps)
+            updateState { it.copy(days = it.days + (todayStr to updatedToday)) }
+        }
+    }
+
+    fun checkStepPermissionAndStart() {
+        if (_appState.value.consent == null) {
+            openConsentDialog()
+            return
+        }
+        val hasPerm = stepRepository.checkPermission()
+        if (hasPerm) {
+            stepRepository.startListening { sensorDelta ->
+                addSystemSteps(sensorDelta)
             }
         }
     }
 
-    fun syncHealthConnectSteps() {
-        viewModelScope.launch {
-            val hcSteps = stepRepository.syncSteps().toInt()
-            if (hcSteps > 0) {
-                val k = todayKey()
-                val currentDays = _appState.value.days.toMutableMap()
-                val d = currentDays[k] ?: DayData(steps = 0, pts = 0)
-                val diff = hcSteps - d.steps
-                if (diff > 0) {
-                    addSteps(diff)
-                }
-            }
-        }
+    fun addSystemSteps(n: Int, currentRawSteps: Float = -1f) {
+        addStepsInternal(n, StepSource.SYSTEM, currentRawSteps)
     }
 
-    fun addSteps(n: Int) {
+    fun addDemoSteps(n: Int) {
+        if (!AppConfig.ENABLE_DEMO_MANUAL_ENTRY) {
+            emitToast("Demo entry is disabled")
+            return
+        }
+        if (n < 1 || n > 30000) {
+            emitToast("Enter between 1 and 30,000 steps")
+            return
+        }
+        addStepsInternal(n, StepSource.DEMO)
+    }
+
+    private fun addStepsInternal(n: Int, source: StepSource, currentRawSteps: Float = -1f) {
         val currentConsent = _appState.value.consent
         if (currentConsent == null) {
             openConsentDialog()
             return
         }
 
-        if (n < 1 || n > 30000) {
-            emitToast("Enter between 1 and 30,000 steps")
-            return
-        }
+        if (n < 1) return
 
-        val k = todayKey()
-        val currentDays = _appState.value.days.toMutableMap()
-        val d = currentDays[k] ?: DayData(steps = 0, pts = 0)
+        checkDailyReset(currentRawSteps)
+        val todayStr = getTodayLocalDate()
+        val currentState = _appState.value
+        val d = currentState.days[todayStr] ?: DayData(date = todayStr)
+
         val newSteps = d.steps + n
-        val np = Math.min(newSteps, CAP) / RATE
-        val gain = np - d.pts
-        val updatedDay = DayData(steps = newSteps, pts = np)
-        currentDays[k] = updatedDay
+        val newCounted = Math.min(newSteps, CAP)
+        val newPts = newCounted / RATE
+        val gain = newPts - d.pts
+
+        val newEntry = StepEntry(steps = n, source = source)
+        val updatedDay = d.copy(
+            steps = newSteps,
+            countedSteps = newCounted,
+            pts = newPts,
+            rawSensorSteps = if (currentRawSteps >= 0f) currentRawSteps else d.rawSensorSteps,
+            entries = d.entries + newEntry
+        )
+
+        val updatedDays = currentState.days.toMutableMap()
+        updatedDays[todayStr] = updatedDay
 
         updateState { state ->
             state.copy(
-                days = currentDays,
+                days = updatedDays,
                 balance = state.balance + gain
             )
         }
 
+        val tagStr = if (source == StepSource.DEMO) " [Demo]" else ""
         val toastMsg = when {
-            gain > 0 -> "+${String.format(Locale.US, "%,d", n)} steps, +$gain points"
-            newSteps >= CAP -> "Daily cap reached, no more points today"
-            else -> "+${String.format(Locale.US, "%,d", n)} steps added"
+            gain > 0 -> "+${String.format(Locale.US, "%,d", n)} steps, +$gain points$tagStr"
+            newSteps >= CAP -> "Daily cap reached (20,000 steps max per day)$tagStr"
+            else -> "+${String.format(Locale.US, "%,d", n)} steps added$tagStr"
         }
         emitToast(toastMsg)
     }
 
-    fun syncTracker() {
-        viewModelScope.launch {
-            if (stepRepository.hasPermission.value) {
-                val hcSteps = stepRepository.syncSteps().toInt()
-                if (hcSteps > 0) {
-                    val k = todayKey()
-                    val currentDays = _appState.value.days.toMutableMap()
-                    val d = currentDays[k] ?: DayData(steps = 0, pts = 0)
-                    val diff = hcSteps - d.steps
-                    if (diff > 0) {
-                        addSteps(diff)
-                        return@launch
-                    }
-                }
-            }
-            val randomSteps = Random.nextInt(500, 2501)
-            addSteps(randomSteps)
-        }
+    fun simulateNextDay() {
+        if (!AppConfig.ENABLE_DEMO_MANUAL_ENTRY) return
+        updateState { it.copy(simulatedDateOffsetDays = it.simulatedDateOffsetDays + 1) }
+        checkDailyReset()
     }
 
-    fun redeemOffer(offerId: String) {
-        val state = _appState.value
-        val offer = state.offers.find { it.id == offerId }
-        if (offer == null || state.balance < offer.cost) {
-            emitToast("Not enough points yet")
-            return
-        }
-
-        val newBalance = state.balance - offer.cost
-        val exp = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_YEAR, VALID_DAYS)
-        }.timeInMillis
-
-        val code = generateCode(offer.pre)
-        val newCoupon = Coupon(
-            id = System.currentTimeMillis().toString(),
-            name = offer.name,
-            by = offer.by,
-            code = code,
-            cost = offer.cost,
-            mid = offer.merchantId ?: "",
-            exp = exp,
-            used = false,
-            open = true
+    fun simulatePhoneRestart() {
+        if (!AppConfig.ENABLE_DEMO_MANUAL_ENTRY) return
+        val todayStr = getTodayLocalDate()
+        val todayData = _appState.value.days[todayStr] ?: DayData(date = todayStr)
+        val updatedToday = todayData.copy(
+            baselineSensorSteps = 0f,
+            rawSensorSteps = 0f
         )
-
-        updateState {
-            it.copy(
-                balance = newBalance,
-                coupons = listOf(newCoupon) + it.coupons
-            )
-        }
-        emitToast("Coupon added to My coupons")
-    }
-
-    private fun generateCode(pre: String): String {
-        val charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        val sb = StringBuilder()
-        for (i in 0 until 8) {
-            sb.append(charset.random())
-        }
-        return "$pre-${sb.substring(0, 4)}-${sb.substring(4)}"
-    }
-
-    fun toggleCouponOpen(couponId: String) {
-        updateState { state ->
-            val updatedCoupons = state.coupons.map { c ->
-                if (c.id == couponId) c.copy(open = !c.open) else c
-            }
-            state.copy(coupons = updatedCoupons)
-        }
-    }
-
-    fun markCouponUsed(couponId: String) {
-        updateState { state ->
-            val updatedCoupons = state.coupons.map { c ->
-                if (c.id == couponId) c.copy(used = true, usedAt = System.currentTimeMillis()) else c
-            }
-            state.copy(coupons = updatedCoupons)
-        }
+        updateState { it.copy(days = it.days + (todayStr to updatedToday)) }
+        emitToast("Simulated phone restart! Baseline reset to 0.")
     }
 
     fun givePoints(amount: Int) {
         val state = _appState.value
         if (state.balance < amount) {
-            emitToast("Not enough points yet")
+            emitToast("Not enough points in your balance")
             return
         }
 
@@ -241,102 +292,302 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
                 give = it.give + amount
             )
         }
-        emitToast("Thank you. Your points were given.")
+        emitToast("Thank you. $amount points added to the Printing Pot!")
     }
 
-    fun saveConsent(adult: Boolean, steps: Boolean, reports: Boolean, surveys: Boolean, mood: Boolean) {
+    fun updatePotSettings(stepsPerPage: Int, budgetCap: Float, costPerPage: Float) {
+        if (stepsPerPage < 100 || budgetCap < 0f || costPerPage <= 0f) {
+            emitToast("Please enter valid positive numbers")
+            return
+        }
+        updateState {
+            it.copy(
+                stepsPerPrintedPage = stepsPerPage,
+                budgetCapRand = budgetCap,
+                costPerPageRand = costPerPage
+            )
+        }
+        emitToast("Printing Pot settings updated")
+    }
+
+    fun markPagesPrintedForRequest(requestId: String?, pageCount: Int) {
+        if (pageCount <= 0) {
+            emitToast("Enter a valid number of pages")
+            return
+        }
+        val state = _appState.value
+        val pointsPerPage = Math.max(1, state.stepsPerPrintedPage / 100)
+        val maxPagesCap = if (state.costPerPageRand > 0f) (state.budgetCapRand / state.costPerPageRand).toInt() else 1000
+        val rawPagesFunded = state.give / pointsPerPage
+        val pagesFunded = Math.min(rawPagesFunded, maxPagesCap)
+        val availablePages = Math.max(0, pagesFunded - state.totalPagesPrinted)
+
+        if (pageCount > availablePages) {
+            emitToast("Cannot print $pageCount pages — only $availablePages funded pages available in pot!")
+            return
+        }
+
+        updateState { s ->
+            val updatedRequests = if (requestId != null) {
+                s.helpRequests.map { req ->
+                    if (req.id == requestId) req.copy(status = RequestStatus.PRINTED) else req
+                }
+            } else s.helpRequests
+
+            s.copy(
+                totalPagesPrinted = s.totalPagesPrinted + pageCount,
+                helpRequests = updatedRequests
+            )
+        }
+        emitToast("$pageCount pages marked printed and deducted from pot!")
+    }
+
+    fun saveConsent(adult: Boolean, steps: Boolean, mood: Boolean) {
         val consent = ConsentState(
+            v = CONSENT_VERSION,
+            at = System.currentTimeMillis(),
             adult = adult,
             steps = steps,
-            reports = reports,
-            surveys = surveys,
             mood = mood
         )
         updateState { it.copy(consent = consent) }
         closeConsentDialog()
-        emitToast("Choices saved")
+        emitToast("Consent choices saved")
+
+        checkStepPermissionAndStart()
     }
 
     fun withdrawConsent() {
-        updateState {
-            AppState()
-        }
+        stepRepository.stopListening()
+        repository.clearState()
+        _appState.value = AppState()
         closeConsentDialog()
-        emitToast("Your data was deleted")
+        _showConsentDialog.value = true
+        emitToast("All local data deleted and app reset")
     }
 
     fun recordMood(moodIndex: Int) {
         val state = _appState.value
         if (state.consent == null || !state.consent.mood) return
-        val k = todayKey()
+        val k = getTodayLocalDate()
         val updatedMood = state.mood.toMutableMap()
         updatedMood[k] = moodIndex
         updateState { it.copy(mood = updatedMood) }
     }
 
-    fun setAppRole(role: AppRole) {
-        _appRole.value = role
+    fun dismissWeekReviewCard(weekId: String) {
+        updateState { it.copy(reviewedWeekIds = it.reviewedWeekIds + weekId) }
     }
 
-    fun verifyCouponCode(code: String): CouponVerificationResult {
-        val trimmed = code.trim().uppercase(Locale.ROOT)
-        if (trimmed.isEmpty()) return CouponVerificationResult.NotFound(code)
-        val coupon = _appState.value.coupons.find { it.code.equals(trimmed, ignoreCase = true) }
-            ?: return CouponVerificationResult.NotFound(trimmed)
-        val now = System.currentTimeMillis()
-        return when {
-            coupon.used -> CouponVerificationResult.AlreadyUsed(coupon)
-            coupon.exp < now -> CouponVerificationResult.Expired(coupon)
-            else -> CouponVerificationResult.Valid(coupon)
-        }
-    }
+    fun get8WeeksHistory(): List<WeekData> {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.CANADA)
+        val todayStr = getTodayLocalDate()
+        val todayCal = Calendar.getInstance().apply { time = sdf.parse(todayStr) ?: Date() }
 
-    fun confirmRedeemCoupon(code: String) {
-        val state = _appState.value
-        val coupon = state.coupons.find { it.code.equals(code.trim(), ignoreCase = true) }
-        if (coupon == null) {
-            emitToast("No coupon found with code $code")
-            return
-        }
-        if (coupon.used) {
-            emitToast("Coupon already redeemed")
-            return
-        }
-        updateState { s ->
-            val updated = s.coupons.map { c ->
-                if (c.code.equals(code.trim(), ignoreCase = true)) c.copy(used = true, usedAt = System.currentTimeMillis()) else c
+        val currentWeekMonday = todayCal.clone() as Calendar
+        val dayOfWeek = currentWeekMonday.get(Calendar.DAY_OF_WEEK)
+        val daysFromMonday = if (dayOfWeek == Calendar.SUNDAY) 6 else dayOfWeek - Calendar.MONDAY
+        currentWeekMonday.add(Calendar.DAY_OF_YEAR, -daysFromMonday)
+
+        val weeksList = mutableListOf<WeekData>()
+
+        for (w in 0 until 8) {
+            val monday = (currentWeekMonday.clone() as Calendar).apply {
+                add(Calendar.WEEK_OF_YEAR, -w)
             }
-            s.copy(coupons = updated)
+            val sunday = (monday.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, 6)
+            }
+
+            val mondayStr = sdf.format(monday.time)
+            val sundayStr = sdf.format(sunday.time)
+            val weekId = "$mondayStr-to-$sundayStr"
+
+            val weekDays = mutableListOf<DayData>()
+            var totalSteps = 0
+            var totalPts = 0
+            var activeDays = 0
+            var hasDemo = false
+
+            for (d in 0..6) {
+                val dayCal = (monday.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, d) }
+                val dateKey = sdf.format(dayCal.time)
+                val dayData = _appState.value.days[dateKey] ?: DayData(date = dateKey)
+                weekDays.add(dayData)
+
+                totalSteps += dayData.steps
+                totalPts += dayData.pts
+                if (dayData.steps >= 3000) activeDays++
+                if (dayData.entries.any { it.source == StepSource.DEMO }) hasDemo = true
+            }
+
+            val avgSteps = totalSteps / 7
+
+            weeksList.add(
+                WeekData(
+                    weekId = weekId,
+                    startDate = mondayStr,
+                    endDate = sundayStr,
+                    totalSteps = totalSteps,
+                    totalPts = totalPts,
+                    activeDays = activeDays,
+                    avgStepsPerDay = avgSteps,
+                    hasDemo = hasDemo,
+                    days = weekDays
+                )
+            )
         }
-        emitToast("Coupon redeemed successfully")
+
+        return weeksList
     }
 
-    fun addOffer(name: String, business: String, cost: Int) {
-        if (name.isBlank() || cost <= 0) {
-            emitToast("Add an offer and a point cost")
+    fun getLastWeekReviewData(): WeekData? {
+        val history = get8WeeksHistory()
+        if (history.size < 2) return null
+        val lastWeek = history[1]
+        if (_appState.value.reviewedWeekIds.contains(lastWeek.weekId)) return null
+        return lastWeek
+    }
+
+    // Help Desk Operations
+    fun addHelpRequest(
+        firstName: String,
+        phone: String,
+        guardianPhone: String,
+        helpNeeded: HelpType,
+        institutionOrEmployer: String,
+        deadline: Long,
+        slotTimestamp: Long?,
+        consentNoted: Boolean
+    ) {
+        if (firstName.isBlank()) {
+            emitToast("Please enter a first name")
             return
         }
-        val pre = business.replace(Regex("[^A-Za-z]"), "").take(2).uppercase(Locale.ROOT).ifEmpty { "XX" }
-        val newOffer = Offer(
+        if (!consentNoted) {
+            emitToast("Consent must be noted")
+            return
+        }
+        val newReq = HelpRequest(
             id = System.currentTimeMillis().toString(),
-            name = name,
-            by = business.ifBlank { "Local Business" },
-            cost = cost,
-            pre = pre,
-            active = true
+            firstName = firstName.trim(),
+            phone = phone.trim(),
+            guardianPhone = guardianPhone.trim(),
+            helpNeeded = helpNeeded,
+            institutionOrEmployer = institutionOrEmployer.trim(),
+            deadline = deadline,
+            slotTimestamp = slotTimestamp,
+            attendance = AttendanceStatus.PENDING,
+            consentNoted = consentNoted,
+            status = if (slotTimestamp != null) RequestStatus.BOOKED else RequestStatus.REQUESTED
         )
-        updateState {
-            it.copy(offers = it.offers + newOffer)
-        }
-        emitToast("Offer added")
+        updateState { it.copy(helpRequests = it.helpRequests + newReq) }
+        emitToast("Request added for ${newReq.firstName}")
     }
 
-    fun toggleOfferActive(offerId: String) {
-        updateState { state ->
-            val updatedOffers = state.offers.map { o ->
-                if (o.id == offerId) o.copy(active = !o.active) else o
-            }
-            state.copy(offers = updatedOffers)
+    fun updateHelpRequest(
+        id: String,
+        firstName: String,
+        phone: String,
+        guardianPhone: String,
+        helpNeeded: HelpType,
+        institutionOrEmployer: String,
+        deadline: Long,
+        slotTimestamp: Long?,
+        attendance: AttendanceStatus,
+        consentNoted: Boolean,
+        status: RequestStatus
+    ) {
+        if (firstName.isBlank()) {
+            emitToast("Please enter a first name")
+            return
         }
+        updateState { state ->
+            val updated = state.helpRequests.map { req ->
+                if (req.id == id) {
+                    req.copy(
+                        firstName = firstName.trim(),
+                        phone = phone.trim(),
+                        guardianPhone = guardianPhone.trim(),
+                        helpNeeded = helpNeeded,
+                        institutionOrEmployer = institutionOrEmployer.trim(),
+                        deadline = deadline,
+                        slotTimestamp = slotTimestamp,
+                        attendance = attendance,
+                        consentNoted = consentNoted,
+                        status = status
+                    )
+                } else req
+            }
+            state.copy(helpRequests = updated)
+        }
+        emitToast("Request updated")
+    }
+
+    fun updateAttendanceStatus(id: String, attendance: AttendanceStatus) {
+        updateState { state ->
+            val updated = state.helpRequests.map { req ->
+                if (req.id == id) req.copy(attendance = attendance) else req
+            }
+            state.copy(helpRequests = updated)
+        }
+        emitToast("Marked as ${attendance.label}")
+    }
+
+    fun updateHelpRequestStatus(id: String, newStatus: RequestStatus) {
+        updateState { state ->
+            val updated = state.helpRequests.map { req ->
+                if (req.id == id) req.copy(status = newStatus) else req
+            }
+            state.copy(helpRequests = updated)
+        }
+        emitToast("Status changed to ${newStatus.label}")
+    }
+
+    fun deleteHelpRequest(id: String) {
+        updateState { state ->
+            state.copy(helpRequests = state.helpRequests.filterNot { it.id == id })
+        }
+        emitToast("Request deleted")
+    }
+
+    // Application Windows Operations
+    fun addApplicationWindow(
+        title: String,
+        type: WindowType,
+        institutionOrEmployer: String,
+        startDate: Long,
+        closingDate: Long,
+        description: String,
+        linkedRequestIds: List<String>
+    ) {
+        if (title.isBlank()) {
+            emitToast("Please enter a title")
+            return
+        }
+        val newWin = ApplicationWindow(
+            id = System.currentTimeMillis().toString(),
+            title = title.trim(),
+            type = type,
+            institutionOrEmployer = institutionOrEmployer.trim(),
+            startDate = startDate,
+            closingDate = closingDate,
+            description = description.trim(),
+            linkedRequestIds = linkedRequestIds
+        )
+        updateState { it.copy(applicationWindows = it.applicationWindows + newWin) }
+        emitToast("Application window added")
+    }
+
+    fun deleteApplicationWindow(id: String) {
+        updateState { state ->
+            state.copy(applicationWindows = state.applicationWindows.filterNot { it.id == id })
+        }
+        emitToast("Window deleted")
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        stepRepository.stopListening()
     }
 }

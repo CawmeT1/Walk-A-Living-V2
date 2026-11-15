@@ -34,18 +34,20 @@ import com.example.walk_a_living.data.ConsentState
 fun ConsentDialog(
     currentConsent: ConsentState?,
     onDismiss: () -> Unit,
-    onSave: (adult: Boolean, steps: Boolean, reports: Boolean, surveys: Boolean, mood: Boolean) -> Unit,
+    onSave: (adult: Boolean, steps: Boolean, mood: Boolean) -> Unit,
     onWithdraw: () -> Unit
 ) {
     var c0 by remember { mutableStateOf(currentConsent?.adult ?: false) }
     var c1 by remember { mutableStateOf(currentConsent?.steps ?: false) }
-    var c2 by remember { mutableStateOf(currentConsent?.reports ?: false) }
-    var c3 by remember { mutableStateOf(currentConsent?.surveys ?: false) }
-    var c4 by remember { mutableStateOf(currentConsent?.mood ?: false) }
+    var c2 by remember { mutableStateOf(currentConsent?.mood ?: false) }
 
     val canSave = c0 && c1
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = {
+        if (currentConsent != null) {
+            onDismiss()
+        }
+    }) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -68,7 +70,7 @@ fun ConsentDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Walk a living turns your daily step count into points. Step counts can reveal health information, so we ask first. You can change your mind at any time.",
+                    text = "Walk a living turns your daily steps into points for free page printing. Step counts can reveal activity patterns, so we ask for your consent first before any step data is accessed. You can change your mind or withdraw consent at any time.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -85,36 +87,22 @@ fun ConsentDialog(
                 ConsentCheckbox(
                     checked = c1,
                     onCheckedChange = { c1 = it },
-                    text = "I agree that Walk a living may process my daily step counts and points to run the app.",
+                    text = "I agree to my daily step counts and points being processed.",
                     badge = "Required"
                 )
 
                 ConsentCheckbox(
                     checked = c2,
                     onCheckedChange = { c2 = it },
-                    text = "Include my de-identified data in combined reports for my university.",
-                    badge = "Optional"
-                )
-
-                ConsentCheckbox(
-                    checked = c3,
-                    onCheckedChange = { c3 = it },
-                    text = "Invite me to short surveys about the pilot.",
-                    badge = "Optional"
-                )
-
-                ConsentCheckbox(
-                    checked = c4,
-                    onCheckedChange = { c4 = it },
-                    text = "Let me log how I feel after walking. This is health-related information and stays on my device.",
+                    text = "Let me log how I feel after walking (stays on my device).",
                     badge = "Optional"
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "We do not collect your location, sell your data or use it for advertising. Merchants only see a coupon code, never your name or steps.",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "No location, no documents or ID numbers stored, data stays on this device.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
@@ -124,20 +112,22 @@ fun ConsentDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Button(
-                        onClick = { onSave(c0, c1, c2, c3, c4) },
+                        onClick = { onSave(c0, c1, c2) },
                         enabled = canSave,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Save and continue")
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    if (currentConsent != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
 
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(0.8f)
-                    ) {
-                        Text(if (currentConsent != null) "Close" else "Not now")
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(0.8f)
+                        ) {
+                            Text("Close")
+                        }
                     }
                 }
 
