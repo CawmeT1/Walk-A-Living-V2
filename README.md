@@ -23,4 +23,5 @@ Run unit tests with:
 
 Make changes on a branch rather than directly on `main`. Use a descriptive
 prefix such as `feature/`, `fix/`, or `docs/`, then open a pull request targeting
-`main`. Do not push commits directly to `main`.
+the repository's default branch. Do not push commits directly to the default
+branch.
