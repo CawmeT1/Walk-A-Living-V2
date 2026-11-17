@@ -17,7 +17,14 @@ class StepRepository(private val context: Context) : SensorEventListener {
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val stepSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
 
-    private val _hasPermission = MutableStateFlow(checkPermission())
+    private fun isActivityRecognitionGranted(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACTIVITY_RECOGNITION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private val _hasPermission = MutableStateFlow(isActivityRecognitionGranted())
     val hasPermission: StateFlow<Boolean> = _hasPermission.asStateFlow()
 
     private val _isSensorAvailable = MutableStateFlow(stepSensor != null)
@@ -27,10 +34,7 @@ class StepRepository(private val context: Context) : SensorEventListener {
     private var onSystemStepsDetected: ((Int) -> Unit)? = null
 
     fun checkPermission(): Boolean {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.ACTIVITY_RECOGNITION
-        ) == PackageManager.PERMISSION_GRANTED
+        val granted = isActivityRecognitionGranted()
         _hasPermission.value = granted
         return granted
     }
