@@ -38,6 +38,7 @@ import com.example.walk_a_living.ui.screens.HelpDeskScreen
 import com.example.walk_a_living.ui.screens.PrintingPotScreen
 import com.example.walk_a_living.ui.screens.PrivacyScreen
 import com.example.walk_a_living.ui.screens.StepsScreen
+import com.example.walk_a_living.ui.screens.SummaryScreen
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Locale
 
@@ -54,6 +55,7 @@ fun MainScreen(
         NavItem("Steps", "👟"),
         NavItem("Help Desk", "ℹ️"),
         NavItem("Printing Pot", "🖨️"),
+        NavItem("Summary", "📊"),
         NavItem("Privacy", "🔒")
     )
 
@@ -172,7 +174,8 @@ fun MainScreen(
                 0 -> StepsScreen(appState = appState, viewModel = viewModel)
                 1 -> HelpDeskScreen(appState = appState, viewModel = viewModel)
                 2 -> PrintingPotScreen(appState = appState, viewModel = viewModel)
-                3 -> PrivacyScreen(appState = appState, viewModel = viewModel)
+                3 -> SummaryScreen(appState = appState, viewModel = viewModel)
+                4 -> PrivacyScreen(appState = appState, viewModel = viewModel)
                 else -> StepsScreen(appState = appState, viewModel = viewModel)
             }
         }
