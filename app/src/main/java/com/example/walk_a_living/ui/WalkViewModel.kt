@@ -13,12 +13,16 @@ import com.example.walk_a_living.data.HelpRequest
 import com.example.walk_a_living.data.HelpType
 import com.example.walk_a_living.data.MidnightSnapshotWorker
 import com.example.walk_a_living.data.RequestStatus
+import com.example.walk_a_living.data.ServiceItem
 import com.example.walk_a_living.data.StepEntry
 import com.example.walk_a_living.data.StepRepository
 import com.example.walk_a_living.data.StepSource
+import com.example.walk_a_living.data.Voucher
 import com.example.walk_a_living.data.WalkRepository
 import com.example.walk_a_living.data.WeekData
 import com.example.walk_a_living.data.WindowType
+import com.example.walk_a_living.utils.CodeGenerator
+import com.example.walk_a_living.utils.CodeVerificationResult
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,7 +36,8 @@ import java.util.Date
 import java.util.Locale
 
 class WalkViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = WalkRepository(application)
+    val isHelperVariant: Boolean = application.packageName.contains("helper")
+    private val repository = WalkRepository(application, useEncryption = isHelperVariant)
     val stepRepository = StepRepository(application)
 
     private val _appState = MutableStateFlow(repository.loadState())
@@ -49,9 +54,11 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            MidnightSnapshotWorker.scheduleMidnightWorker(application)
-            checkStepPermissionAndStart()
-            checkDailyReset()
+            if (!isHelperVariant) {
+                MidnightSnapshotWorker.scheduleMidnightWorker(application)
+                checkStepPermissionAndStart()
+                checkDailyReset()
+            }
         }
     }
 
@@ -72,7 +79,7 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
         return SimpleDateFormat("yyyy-MM-dd", Locale.CANADA).format(cal.time)
     }
 
-    private fun emitToast(msg: String) {
+    fun emitToast(msg: String) {
         viewModelScope.launch {
             _toastFlow.emit(msg)
         }
@@ -93,6 +100,7 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkDailyReset(rawSensorSteps: Float = -1f) {
+        if (isHelperVariant) return
         val todayStr = getTodayLocalDate()
         val currentState = _appState.value
         val lastDate = currentState.lastKnownDate
@@ -149,6 +157,7 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onSensorStepsReceived(currentRawSteps: Float) {
+        if (isHelperVariant) return
         checkDailyReset(currentRawSteps)
         val todayStr = getTodayLocalDate()
         val currentState = _appState.value
@@ -186,6 +195,7 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkStepPermissionAndStart() {
+        if (isHelperVariant) return
         if (_appState.value.consent == null) {
             openConsentDialog()
             return
@@ -199,10 +209,12 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addSystemSteps(n: Int, currentRawSteps: Float = -1f) {
+        if (isHelperVariant) return
         addStepsInternal(n, StepSource.SYSTEM, currentRawSteps)
     }
 
     fun addDemoSteps(n: Int) {
+        if (isHelperVariant) return
         if (!AppConfig.ENABLE_DEMO_MANUAL_ENTRY) {
             emitToast("Demo entry is disabled")
             return
@@ -215,6 +227,7 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun addStepsInternal(n: Int, source: StepSource, currentRawSteps: Float = -1f) {
+        if (isHelperVariant) return
         val currentConsent = _appState.value.consent
         if (currentConsent == null) {
             openConsentDialog()
@@ -262,13 +275,13 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun simulateNextDay() {
-        if (!AppConfig.ENABLE_DEMO_MANUAL_ENTRY) return
+        if (isHelperVariant || !AppConfig.ENABLE_DEMO_MANUAL_ENTRY) return
         updateState { it.copy(simulatedDateOffsetDays = it.simulatedDateOffsetDays + 1) }
         checkDailyReset()
     }
 
     fun simulatePhoneRestart() {
-        if (!AppConfig.ENABLE_DEMO_MANUAL_ENTRY) return
+        if (isHelperVariant || !AppConfig.ENABLE_DEMO_MANUAL_ENTRY) return
         val todayStr = getTodayLocalDate()
         val todayData = _appState.value.days[todayStr] ?: DayData(date = todayStr)
         val updatedToday = todayData.copy(
@@ -279,12 +292,14 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
         emitToast("Simulated phone restart! Baseline reset to 0.")
     }
 
-    fun givePoints(amount: Int) {
+    fun givePoints(amount: Int): Pair<String, String>? {
         val state = _appState.value
         if (state.balance < amount) {
             emitToast("Not enough points in your balance")
-            return
+            return null
         }
+
+        val (cleanCode, formattedCode) = CodeGenerator.generateDonationCode(amount)
 
         updateState {
             it.copy(
@@ -292,7 +307,8 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
                 give = it.give + amount
             )
         }
-        emitToast("Thank you. $amount points added to the Printing Pot!")
+        emitToast("Thank you! $amount points donated. Code: $formattedCode")
+        return Pair(cleanCode, formattedCode)
     }
 
     fun updatePotSettings(stepsPerPage: Int, budgetCap: Float, costPerPage: Float) {
@@ -340,6 +356,172 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         emitToast("$pageCount pages marked printed and deducted from pot!")
+    }
+
+    fun redeemServiceItemVoucher(
+        service: ServiceItem,
+        quantity: Int
+    ): Voucher? {
+        val state = _appState.value
+        if (quantity < 1) {
+            emitToast("Select a valid quantity")
+            return null
+        }
+
+        val totalCost = service.pointsPerUnit * quantity
+        if (state.balance < totalCost) {
+            emitToast("Not enough points! Need $totalCost points.")
+            return null
+        }
+
+        val todayStr = getTodayLocalDate()
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.CANADA)
+        val todayStartMillis = try { sdf.parse(todayStr)?.time ?: 0L } catch (e: Exception) { 0L }
+
+        val todayUnitsRedeemed = state.vouchers
+            .filter { it.serviceCode == service.code && it.issueDate >= todayStartMillis }
+            .sumOf { it.quantity }
+
+        if (todayUnitsRedeemed + quantity > service.dailyLimitPerPerson) {
+            val remainingLimit = Math.max(0, service.dailyLimitPerPerson - todayUnitsRedeemed)
+            emitToast("Daily limit reached for ${service.name}! Only $remainingLimit ${service.unit}(s) remaining today.")
+            return null
+        }
+
+        val (cleanCode, formattedCode) = CodeGenerator.generateVoucherCode(service.code, quantity)
+        val now = System.currentTimeMillis()
+        val expiry = now + (7L * 24 * 60 * 60 * 1000L)
+
+        val newVoucher = Voucher(
+            id = now.toString(),
+            serviceCode = service.code,
+            serviceName = service.name,
+            quantity = quantity,
+            unit = service.unit,
+            code = formattedCode,
+            costPoints = totalCost,
+            isRedeemed = false,
+            issueDate = now,
+            expiryDate = expiry,
+            createdAt = now
+        )
+
+        updateState { s ->
+            s.copy(
+                balance = s.balance - totalCost,
+                vouchers = listOf(newVoucher) + s.vouchers
+            )
+        }
+
+        emitToast("Voucher generated: $formattedCode")
+        return newVoucher
+    }
+
+
+
+    fun fulfilVoucherCode(
+        cleanCode: String,
+        quantity: Int,
+        fromPot: Boolean
+    ) {
+        val state = _appState.value
+        if (state.usedCodes.contains(cleanCode)) {
+            emitToast("✕ Code already used!")
+            return
+        }
+
+        if (fromPot) {
+            val pointsPerPage = Math.max(1, state.stepsPerPrintedPage / 100)
+            val maxPagesCap = if (state.costPerPageRand > 0f) (state.budgetCapRand / state.costPerPageRand).toInt() else 1000
+            val rawPagesFunded = state.give / pointsPerPage
+            val pagesFunded = Math.min(rawPagesFunded, maxPagesCap)
+            val availablePages = Math.max(0, pagesFunded - state.totalPagesPrinted)
+
+            if (quantity > availablePages) {
+                emitToast("Cannot fulfil from pot — only $availablePages pages available in pot!")
+                return
+            }
+
+            updateState { s ->
+                val updatedVouchers = s.vouchers.map { v ->
+                    if (CodeGenerator.cleanCode(v.code) == cleanCode) {
+                        v.copy(isRedeemed = true, redeemedAt = System.currentTimeMillis())
+                    } else v
+                }
+                s.copy(
+                    totalPagesPrinted = s.totalPagesPrinted + quantity,
+                    vouchers = updatedVouchers,
+                    usedCodes = s.usedCodes + cleanCode
+                )
+            }
+            emitToast("✓ Fulfilled $quantity units from Community Pot! Marked used.")
+        } else {
+            updateState { s ->
+                val updatedVouchers = s.vouchers.map { v ->
+                    if (CodeGenerator.cleanCode(v.code) == cleanCode) {
+                        v.copy(isRedeemed = true, redeemedAt = System.currentTimeMillis())
+                    } else v
+                }
+                s.copy(
+                    totalPagesPrinted = s.totalPagesPrinted + quantity,
+                    vouchers = updatedVouchers,
+                    usedCodes = s.usedCodes + cleanCode
+                )
+            }
+            emitToast("✓ Fulfilled $quantity units! Code marked used.")
+        }
+    }
+
+    fun declineVoucherOutOfStock(cleanCode: String) {
+        emitToast("Out of stock. Voucher stays valid until it expires and is not marked used.")
+    }
+
+    fun verifyAndRedeemCode(rawInputCode: String) {
+        val state = _appState.value
+        val result = CodeGenerator.verifyAndDecodeCode(rawInputCode, state.usedCodes)
+
+        when (result) {
+            is CodeVerificationResult.ValidDonation -> {
+                updateState { s ->
+                    s.copy(
+                        give = s.give + result.points,
+                        usedCodes = s.usedCodes + result.cleanCode
+                    )
+                }
+                emitToast("✓ Valid Donation Code (${result.formattedCode})! +${result.points} pts added to pot.")
+            }
+
+            is CodeVerificationResult.ValidVoucher -> {
+                updateState { s ->
+                    val updatedVouchers = s.vouchers.map { v ->
+                        if (CodeGenerator.cleanCode(v.code) == result.cleanCode) {
+                            v.copy(isRedeemed = true, redeemedAt = System.currentTimeMillis())
+                        } else v
+                    }
+                    s.copy(
+                        vouchers = updatedVouchers,
+                        usedCodes = s.usedCodes + result.cleanCode
+                    )
+                }
+                emitToast("✓ Valid Voucher Code (${result.formattedCode})! Service: ${result.serviceCode}. Marked used.")
+            }
+
+            is CodeVerificationResult.AlreadyUsed -> {
+                emitToast("✕ Code already used and rejected!")
+            }
+
+            is CodeVerificationResult.Expired -> {
+                emitToast("✕ Code expired (exceeded 7-day issue limit)!")
+            }
+
+            is CodeVerificationResult.InvalidChecksum -> {
+                emitToast("✕ Invalid checksum (tampered code)!")
+            }
+
+            is CodeVerificationResult.InvalidFormat -> {
+                emitToast("✕ Invalid code format!")
+            }
+        }
     }
 
     fun saveConsent(adult: Boolean, steps: Boolean, mood: Boolean) {
@@ -458,7 +640,8 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
         institutionOrEmployer: String,
         deadline: Long,
         slotTimestamp: Long?,
-        consentNoted: Boolean
+        consentNoted: Boolean,
+        notes: String = ""
     ) {
         if (firstName.isBlank()) {
             emitToast("Please enter a first name")
@@ -479,7 +662,8 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
             slotTimestamp = slotTimestamp,
             attendance = AttendanceStatus.PENDING,
             consentNoted = consentNoted,
-            status = if (slotTimestamp != null) RequestStatus.BOOKED else RequestStatus.REQUESTED
+            status = if (slotTimestamp != null) RequestStatus.BOOKED else RequestStatus.REQUESTED,
+            notes = notes.trim()
         )
         updateState { it.copy(helpRequests = it.helpRequests + newReq) }
         emitToast("Request added for ${newReq.firstName}")
@@ -496,7 +680,8 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
         slotTimestamp: Long?,
         attendance: AttendanceStatus,
         consentNoted: Boolean,
-        status: RequestStatus
+        status: RequestStatus,
+        notes: String = ""
     ) {
         if (firstName.isBlank()) {
             emitToast("Please enter a first name")
@@ -515,7 +700,8 @@ class WalkViewModel(application: Application) : AndroidViewModel(application) {
                         slotTimestamp = slotTimestamp,
                         attendance = attendance,
                         consentNoted = consentNoted,
-                        status = status
+                        status = status,
+                        notes = notes.trim()
                     )
                 } else req
             }

@@ -94,14 +94,14 @@ fun ConsentDialog(
                 ConsentCheckbox(
                     checked = c2,
                     onCheckedChange = { c2 = it },
-                    text = "Let me log how I feel after walking (stays on my device).",
+                    text = "Let me log how I feel after walking (stays on my phone).",
                     badge = "Optional"
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "No location, no documents or ID numbers stored, data stays on this device.",
+                    text = "No location, no documents or ID numbers stored, data stays on this phone.",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -8,8 +8,9 @@ enum class StepSource {
 enum class HelpType(val label: String) {
     STUDY_APPLICATION("Study application"),
     JOB_SEARCH("Job search"),
-    CV_PREPARATION("CV preparation"),
-    PRINTING("Printing")
+    CV("CV"),
+    PRINTING("Printing"),
+    OTHER("Other")
 }
 
 enum class RequestStatus(val label: String) {
@@ -31,6 +32,30 @@ enum class WindowType(val label: String) {
     BURSARY("Bursary Deadline"),
     JOB("Job / Learnership Closing")
 }
+
+data class ServiceItem(
+    val code: String,
+    val name: String,
+    val unit: String,
+    val pointsPerUnit: Int,
+    val dailyLimitPerPerson: Int,
+    val active: Boolean
+)
+
+data class Voucher(
+    val id: String = System.currentTimeMillis().toString(),
+    val serviceCode: String = "",
+    val serviceName: String,
+    val quantity: Int = 1,
+    val unit: String = "unit",
+    val code: String,
+    val costPoints: Int,
+    val isRedeemed: Boolean = false,
+    val redeemedAt: Long? = null,
+    val issueDate: Long = System.currentTimeMillis(),
+    val expiryDate: Long = System.currentTimeMillis() + (7L * 24 * 60 * 60 * 1000L),
+    val createdAt: Long = System.currentTimeMillis()
+)
 
 data class ApplicationWindow(
     val id: String = System.currentTimeMillis().toString(),
@@ -55,6 +80,7 @@ data class HelpRequest(
     val attendance: AttendanceStatus = AttendanceStatus.PENDING,
     val consentNoted: Boolean = true,
     val status: RequestStatus = RequestStatus.REQUESTED,
+    val notes: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -110,7 +136,9 @@ data class AppState(
     val stepsPerPrintedPage: Int = 400,
     val budgetCapRand: Float = 500f,
     val costPerPageRand: Float = 0.50f,
-    val totalPagesPrinted: Int = 0
+    val totalPagesPrinted: Int = 0,
+    val vouchers: List<Voucher> = emptyList(),
+    val usedCodes: Set<String> = emptySet()
 )
 
 val DEFAULT_APPLICATION_WINDOWS = listOf(

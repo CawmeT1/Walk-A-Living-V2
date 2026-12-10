@@ -1,0 +1,29 @@
+[
+  {
+    "id": "win_may_2026",
+    "title": "May TVET & Artisan Intake 2026",
+    "type": "INSTITUTION",
+    "institutionOrEmployer": "TVET & Vocational Colleges",
+    "startDate": 1777507200000,
+    "closingDate": 1780185600000,
+    "description": "National intake window for TVET diplomas, artisan certificates, and trade courses."
+  },
+  {
+    "id": "win_june_2026",
+    "title": "June Provincial Health Bursary 2026",
+    "type": "BURSARY",
+    "institutionOrEmployer": "Provincial Health Department",
+    "startDate": 1780272000000,
+    "closingDate": 1782777600000,
+    "description": "Bursary applications for nursing, health sciences, and community care diplomas."
+  },
+  {
+    "id": "win_july_2026",
+    "title": "July Municipal Youth Learnership 2026",
+    "type": "JOB",
+    "institutionOrEmployer": "Rustenburg Local Admin",
+    "startDate": 1782864000000,
+    "closingDate": 1785456000000,
+    "description": "12-month paid youth learnership in administration, IT support, and logistics."
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "code": "PR",
+    "name": "Printing (Black & White)",
+    "unit": "page",
+    "pointsPerUnit": 4,
+    "dailyLimitPerPerson": 10,
+    "active": true
+  },
+  {
+    "code": "CP",
+    "name": "Copying",
+    "unit": "page",
+    "pointsPerUnit": 2,
+    "dailyLimitPerPerson": 20,
+    "active": true
+  },
+  {
+    "code": "SC",
+    "name": "Scanning",
+    "unit": "page",
+    "pointsPerUnit": 2,
+    "dailyLimitPerPerson": 20,
+    "active": true
+  },
+  {
+    "code": "TP",
+    "name": "Document Typing",
+    "unit": "page",
+    "pointsPerUnit": 20,
+    "dailyLimitPerPerson": 5,
+    "active": true
+  },
+  {
+    "code": "IU",
+    "name": "Internet Usage",
+    "unit": "30 mins",
+    "pointsPerUnit": 20,
+    "dailyLimitPerPerson": 4,
+    "active": true
+  },
+  {
+    "code": "CV",
+    "name": "CV Typing & Printing (up to 5 pages)",
+    "unit": "package",
+    "pointsPerUnit": 100,
+    "dailyLimitPerPerson": 1,
+    "active": true
+  }
+]

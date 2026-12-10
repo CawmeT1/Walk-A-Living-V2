@@ -2,12 +2,46 @@ package com.example.walk_a_living.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
 
-class WalkRepository(context: Context) {
-    private val prefs: SharedPreferences =
+class WalkRepository(context: Context, useEncryption: Boolean = false) {
+    private val prefs: SharedPreferences = if (useEncryption) {
+        try {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+
+            EncryptedSharedPreferences.create(
+                context,
+                "stridebank_encrypted_prefs",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (_: Exception) {
+            context.deleteSharedPreferences("stridebank_encrypted_prefs")
+            try {
+                val masterKey = MasterKey.Builder(context)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+
+                EncryptedSharedPreferences.create(
+                    context,
+                    "stridebank_encrypted_prefs",
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            } catch (_: Exception) {
+                context.getSharedPreferences("stridebank_prefs", Context.MODE_PRIVATE)
+            }
+        }
+    } else {
         context.getSharedPreferences("stridebank_prefs", Context.MODE_PRIVATE)
+    }
 
     companion object {
         private const val KEY = "stridebank:v1"
@@ -117,6 +151,7 @@ class WalkRepository(context: Context) {
                             attendance = attendance,
                             consentNoted = hObj.optBoolean("consentNoted", true),
                             status = status,
+                            notes = hObj.optString("notes", ""),
                             createdAt = hObj.optLong("createdAt", System.currentTimeMillis())
                         )
                     )
@@ -161,6 +196,39 @@ class WalkRepository(context: Context) {
             val costPerPageRand = json.optDouble("costPerPageRand", 0.50).toFloat()
             val totalPagesPrinted = json.optInt("totalPagesPrinted", 0)
 
+            val vouchersList = mutableListOf<Voucher>()
+            if (json.has("vouchers")) {
+                val vArr = json.getJSONArray("vouchers")
+                for (i in 0 until vArr.length()) {
+                    val vObj = vArr.getJSONObject(i)
+                    val now = System.currentTimeMillis()
+                    vouchersList.add(
+                        Voucher(
+                            id = vObj.optString("id", now.toString()),
+                            serviceCode = vObj.optString("serviceCode", ""),
+                            serviceName = vObj.optString("serviceName", ""),
+                            quantity = vObj.optInt("quantity", 1),
+                            unit = vObj.optString("unit", "unit"),
+                            code = vObj.optString("code", ""),
+                            costPoints = vObj.optInt("costPoints", 0),
+                            isRedeemed = vObj.optBoolean("isRedeemed", false),
+                            redeemedAt = if (vObj.has("redeemedAt") && !vObj.isNull("redeemedAt")) vObj.optLong("redeemedAt") else null,
+                            issueDate = vObj.optLong("issueDate", vObj.optLong("createdAt", now)),
+                            expiryDate = vObj.optLong("expiryDate", now + (7L * 24 * 60 * 60 * 1000L)),
+                            createdAt = vObj.optLong("createdAt", now)
+                        )
+                    )
+                }
+            }
+
+            val usedCodesSet = mutableSetOf<String>()
+            if (json.has("usedCodes")) {
+                val uArr = json.getJSONArray("usedCodes")
+                for (i in 0 until uArr.length()) {
+                    usedCodesSet.add(uArr.getString(i))
+                }
+            }
+
             AppState(
                 days = daysMap,
                 balance = balance,
@@ -175,7 +243,9 @@ class WalkRepository(context: Context) {
                 stepsPerPrintedPage = stepsPerPrintedPage,
                 budgetCapRand = budgetCapRand,
                 costPerPageRand = costPerPageRand,
-                totalPagesPrinted = totalPagesPrinted
+                totalPagesPrinted = totalPagesPrinted,
+                vouchers = vouchersList,
+                usedCodes = usedCodesSet
             )
         } catch (e: Exception) {
             AppState(applicationWindows = DEFAULT_APPLICATION_WINDOWS)
@@ -253,6 +323,7 @@ class WalkRepository(context: Context) {
                 hObj.put("attendance", req.attendance.name)
                 hObj.put("consentNoted", req.consentNoted)
                 hObj.put("status", req.status.name)
+                hObj.put("notes", req.notes)
                 hObj.put("createdAt", req.createdAt)
                 hArr.put(hObj)
             }
@@ -281,6 +352,31 @@ class WalkRepository(context: Context) {
             json.put("budgetCapRand", state.budgetCapRand.toDouble())
             json.put("costPerPageRand", state.costPerPageRand.toDouble())
             json.put("totalPagesPrinted", state.totalPagesPrinted)
+
+            val vArr = JSONArray()
+            state.vouchers.forEach { v ->
+                val vObj = JSONObject()
+                vObj.put("id", v.id)
+                vObj.put("serviceCode", v.serviceCode)
+                vObj.put("serviceName", v.serviceName)
+                vObj.put("quantity", v.quantity)
+                vObj.put("unit", v.unit)
+                vObj.put("code", v.code)
+                vObj.put("costPoints", v.costPoints)
+                vObj.put("isRedeemed", v.isRedeemed)
+                if (v.redeemedAt != null) {
+                    vObj.put("redeemedAt", v.redeemedAt)
+                }
+                vObj.put("issueDate", v.issueDate)
+                vObj.put("expiryDate", v.expiryDate)
+                vObj.put("createdAt", v.createdAt)
+                vArr.put(vObj)
+            }
+            json.put("vouchers", vArr)
+
+            val uArr = JSONArray()
+            state.usedCodes.forEach { uArr.put(it) }
+            json.put("usedCodes", uArr)
 
             prefs.edit().putString(KEY, json.toString()).apply()
         } catch (e: Exception) {

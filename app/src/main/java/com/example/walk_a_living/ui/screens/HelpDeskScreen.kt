@@ -75,7 +75,7 @@ fun HelpDeskScreen(
     viewModel: WalkViewModel,
     modifier: Modifier = Modifier
 ) {
-    var selectedTopTab by remember { mutableIntStateOf(0) } // 0 = Requests, 1 = Calendar & Windows
+    var selectedTopTab by remember { mutableIntStateOf(0) }
 
     var selectedStatusFilter by remember { mutableStateOf<RequestStatus?>(null) }
     var showAddEditDialog by remember { mutableStateOf(false) }
@@ -95,20 +95,17 @@ fun HelpDeskScreen(
         .filter { req -> selectedStatusFilter == null || req.status == selectedStatusFilter }
         .sortedBy { it.deadline }
 
-    // Attendance Statistics
     val attendedCount = requests.count { it.attendance == AttendanceStatus.ATTENDED }
     val noShowCount = requests.count { it.attendance == AttendanceStatus.NO_SHOW }
     val totalMarked = attendedCount + noShowCount
     val noShowPercentage = if (totalMarked > 0) (noShowCount.toFloat() / totalMarked.toFloat() * 100f) else 0f
 
-    // Reminder Due List (Windows closing within 14 days)
     val nowMillis = System.currentTimeMillis()
     val fourteenDaysMillis = 14 * 24 * 60 * 60 * 1000L
     val reminderDueWindows = windows.filter { win ->
         win.closingDate in nowMillis..(nowMillis + fourteenDaysMillis)
     }.sortedBy { it.closingDate }
 
-    // Printing Pot calculations
     val stepsPerPage = Math.max(100, appState.stepsPerPrintedPage)
     val pointsPerPage = Math.max(1, stepsPerPage / 100)
     val maxPagesCap = if (appState.costPerPageRand > 0f) (appState.budgetCapRand / appState.costPerPageRand).toInt() else 1000
@@ -123,7 +120,7 @@ fun HelpDeskScreen(
                 showAddEditDialog = false
                 editingRequest = null
             },
-            onSave = { firstName, phone, guardianPhone, helpNeeded, instOrEmp, deadline, slotTimestamp, attendance, consentNoted, status ->
+            onSave = { firstName, phone, guardianPhone, helpNeeded, instOrEmp, deadline, slotTimestamp, attendance, consentNoted, status, notes ->
                 if (editingRequest == null) {
                     viewModel.addHelpRequest(
                         firstName = firstName,
@@ -133,7 +130,8 @@ fun HelpDeskScreen(
                         institutionOrEmployer = instOrEmp,
                         deadline = deadline,
                         slotTimestamp = slotTimestamp,
-                        consentNoted = consentNoted
+                        consentNoted = consentNoted,
+                        notes = notes
                     )
                 } else {
                     viewModel.updateHelpRequest(
@@ -147,7 +145,8 @@ fun HelpDeskScreen(
                         slotTimestamp = slotTimestamp,
                         attendance = attendance,
                         consentNoted = consentNoted,
-                        status = status
+                        status = status,
+                        notes = notes
                     )
                 }
                 showAddEditDialog = false
@@ -300,7 +299,6 @@ fun HelpDeskScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Top Navigation Sub-Tabs
         TabRow(
             selectedTabIndex = selectedTopTab,
             containerColor = MaterialTheme.colorScheme.surface,
@@ -330,7 +328,6 @@ fun HelpDeskScreen(
 
         when (selectedTopTab) {
             0 -> {
-                // SUB-TAB 0: Requests Desk
                 Button(
                     onClick = {
                         editingRequest = null
@@ -344,7 +341,6 @@ fun HelpDeskScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Attendance Stats Card
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -404,7 +400,6 @@ fun HelpDeskScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Status Filter Chips
                 Text(
                     text = "Filter by Status (${filteredRequests.size} shown):",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -435,7 +430,6 @@ fun HelpDeskScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Request List
                 if (filteredRequests.isEmpty()) {
                     Card(
                         shape = RoundedCornerShape(16.dp),
@@ -495,7 +489,6 @@ fun HelpDeskScreen(
             }
 
             1 -> {
-                // SUB-TAB 1: Calendar & Application Windows
                 Button(
                     onClick = { showAddWindowDialog = true },
                     shape = RoundedCornerShape(12.dp),
@@ -506,7 +499,6 @@ fun HelpDeskScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // 14-Day Reminder Due Section
                 if (reminderDueWindows.isNotEmpty()) {
                     Card(
                         shape = RoundedCornerShape(16.dp),
@@ -643,7 +635,6 @@ fun HelpDeskScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            // Affected People Section
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -743,7 +734,6 @@ private fun HelpRequestCard(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Header Row: First Name & Status Dropdown Button
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -806,7 +796,6 @@ private fun HelpRequestCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Booked Slot & Attendance Marking Section
             if (request.slotTimestamp != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -827,7 +816,6 @@ private fun HelpRequestCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            // Attendance Badge
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = when (request.attendance) {
@@ -922,9 +910,17 @@ private fun HelpRequestCard(
                 )
             }
 
+            if (request.notes.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Notes: ${request.notes}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Footer Action Row
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -1082,7 +1078,8 @@ private fun HelpRequestFormDialog(
         slotTimestamp: Long?,
         attendance: AttendanceStatus,
         consentNoted: Boolean,
-        status: RequestStatus
+        status: RequestStatus,
+        notes: String
     ) -> Unit
 ) {
     var firstName by remember { mutableStateOf(existingRequest?.firstName ?: "") }
@@ -1093,6 +1090,7 @@ private fun HelpRequestFormDialog(
     var consentNoted by remember { mutableStateOf(existingRequest?.consentNoted ?: true) }
     var status by remember { mutableStateOf(existingRequest?.status ?: RequestStatus.REQUESTED) }
     var attendance by remember { mutableStateOf(existingRequest?.attendance ?: AttendanceStatus.PENDING) }
+    var notes by remember { mutableStateOf(existingRequest?.notes ?: "") }
 
     var deadlineDaysOffset by remember { mutableStateOf(7) }
     var slotDaysOffset by remember { mutableStateOf<Int?>(existingRequest?.slotTimestamp?.let { 1 }) }
@@ -1198,9 +1196,18 @@ private fun HelpRequestFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes (Optional)") },
+                    placeholder = { Text("e.g. Preferred morning appointment") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Slot Booking Picker
                 Text(
                     text = "Book Slot (Date & Time): ${computedSlotTimestamp?.let { slotFormat.format(Date(it)) } ?: "None"}",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -1351,7 +1358,8 @@ private fun HelpRequestFormDialog(
                         computedSlotTimestamp,
                         attendance,
                         consentNoted,
-                        status
+                        status,
+                        notes
                     )
                 },
                 enabled = firstName.isNotBlank() && consentNoted

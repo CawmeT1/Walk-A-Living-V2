@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.example.walk_a_living.data.AppState
 import com.example.walk_a_living.data.AttendanceStatus
 import com.example.walk_a_living.data.RequestStatus
+import com.example.walk_a_living.data.ServicesRepository
 import com.example.walk_a_living.ui.WalkViewModel
 import java.util.Locale
 
@@ -36,11 +37,12 @@ import java.util.Locale
 fun SummaryScreen(
     appState: AppState,
     viewModel: WalkViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scrollable: Boolean = true
 ) {
     val context = LocalContext.current
+    val services = remember { ServicesRepository.loadServices(context) }
 
-    // Underlying Data Calculations
     val requests = appState.helpRequests
     val totalPeopleRegistered = requests.size
     val inPersonCount = requests.count { it.consentNoted }
@@ -55,52 +57,67 @@ fun SummaryScreen(
     val pointsDonated = appState.give
     val totalStepsDonated = pointsDonated * 100
 
-    val requestedCount = requests.count { it.status == RequestStatus.REQUESTED }
-    val bookedCount = requests.count { it.status == RequestStatus.BOOKED }
-    val inProgressCount = requests.count { it.status == RequestStatus.IN_PROGRESS }
-    val printedCount = requests.count { it.status == RequestStatus.PRINTED }
+    val vouchers = appState.vouchers
+    val vouchersFulfilledCount = vouchers.count { it.isRedeemed }
+    val vouchersTotalCount = vouchers.size
+
+    val budgetCapRand = appState.budgetCapRand
+    val costPerPage = appState.costPerPageRand
+    val totalRandsSpent = pagesPrinted * costPerPage
+    val pctBudgetUsed = if (budgetCapRand > 0f) (totalRandsSpent / budgetCapRand * 100f) else 0f
+
+    val serviceUsageBreakdown = remember(vouchers) {
+        services.map { s ->
+            val count = vouchers.filter { it.serviceCode == s.code && it.isRedeemed }.sumOf { it.quantity }
+            val pts = count * s.pointsPerUnit
+            Triple(s.name, count, pts)
+        }
+    }
 
     val plainTextSummary = remember(
         totalPeopleRegistered,
         inPersonCount,
         attendancePercentage,
+        attendedCount,
+        noShowCount,
         submittedCount,
+        vouchersFulfilledCount,
+        vouchersTotalCount,
         pagesPrinted,
         pointsDonated,
         totalStepsDonated,
-        requestedCount,
-        bookedCount,
-        inProgressCount,
-        printedCount
+        totalRandsSpent,
+        budgetCapRand,
+        pctBudgetUsed
     ) {
         """
         Walk-a-Living Community Pilot Summary
-        Lekgalong Free Application Service
+        Lekgalong Free Application & Service Overview
 
         • People Registered: $totalPeopleRegistered ($inPersonCount registered in person)
         • Slot Attendance Rate: ${String.format(Locale.US, "%.1f%%", attendancePercentage)} ($attendedCount attended, $noShowCount no-shows)
         • Requests at Submitted: $submittedCount
+        • Vouchers Fulfilled: $vouchersFulfilledCount of $vouchersTotalCount
         • Pages Printed: $pagesPrinted
-        • Points Donated: $pointsDonated pts
-        • Total Steps Donated: ${String.format(Locale.US, "%,d", totalStepsDonated)} steps
+        • Community Pot Balance & Points Donated: $pointsDonated pts (${String.format(Locale.US, "%,d", totalStepsDonated)} steps)
+        • Budget Usage: R${String.format(Locale.US, "%.2f", totalRandsSpent)} of R${String.format(Locale.US, "%.2f", budgetCapRand)} (${String.format(Locale.US, "%.1f%%", pctBudgetUsed)})
 
-        Request Status Breakdown:
-        - Requested: $requestedCount
-        - Booked: $bookedCount
-        - In Progress: $inProgressCount
-        - Printed: $printedCount
-        - Submitted: $submittedCount
-
-        Privacy Note: All statistics are aggregated locally on-device with zero personal details.
+        Privacy Note: All metrics are aggregated locally on-device with zero personal details.
         """.trimIndent()
     }
 
-    Column(
-        modifier = modifier
+    val columnModifier = if (scrollable) {
+        modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
+    } else {
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
+    }
+
+    Column(modifier = columnModifier) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -134,7 +151,7 @@ fun SummaryScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Stat Card 1: People Registered
+        // Card 1: People Registered & Slots
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -142,62 +159,52 @@ fun SummaryScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "👥 People Registered",
+                    text = "👥 Registration & Attendance",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "$totalPeopleRegistered",
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "($inPersonCount registered in person)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
+                    Column {
+                        Text(
+                            text = "$totalPeopleRegistered",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text("People Registered", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+
+                    Column {
+                        Text(
+                            text = String.format(Locale.US, "%.1f%%", attendancePercentage),
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text("Attendance Rate", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+
+                    Column {
+                        Text(
+                            text = "$noShowCount",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text("No-shows", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Stat Card 2: Attendance Rate & Submitted Requests
+        // Card 2: Submitted Requests & Vouchers
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.weight(1f)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "📅 Attendance",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = String.format(Locale.US, "%.1f%%", attendancePercentage),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "$attendedCount attended / $noShowCount no-shows",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -222,11 +229,36 @@ fun SummaryScreen(
                     )
                 }
             }
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.weight(1f)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "🎟️ Vouchers Fulfilled",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "$vouchersFulfilledCount / $vouchersTotalCount",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Vouchers Fulfilled",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Stat Card 3: Printing Pot Impact
+        // Card 3: Printing Pot Balance & Steps Donated
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -234,7 +266,7 @@ fun SummaryScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "🖨️ Printing Pot & Steps Donated",
+                    text = "🖨️ Community Pot Balance & Impact",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -247,20 +279,11 @@ fun SummaryScreen(
                 ) {
                     Column {
                         Text(
-                            text = "$pagesPrinted",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text("Pages Printed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-
-                    Column {
-                        Text(
                             text = "$pointsDonated pts",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        Text("Points Donated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Pot Balance", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
                     Column {
@@ -271,13 +294,22 @@ fun SummaryScreen(
                         )
                         Text("Steps Donated", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+
+                    Column {
+                        Text(
+                            text = "$pagesPrinted",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text("Pages Printed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Breakdown Card
+        // Card 4: Service Units Used Breakdown
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -285,28 +317,24 @@ fun SummaryScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "📋 Request Workflow Breakdown",
+                    text = "🛠️ Units Used per Service Breakdown",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                SummaryRow("Requested", "$requestedCount")
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                SummaryRow("Booked", "$bookedCount")
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                SummaryRow("In Progress", "$inProgressCount")
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                SummaryRow("Printed", "$printedCount")
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                SummaryRow("Submitted", "$submittedCount")
+                serviceUsageBreakdown.forEachIndexed { idx, (name, units, pts) ->
+                    SummaryRow(name, "$units units ($pts pts)")
+                    if (idx < serviceUsageBreakdown.size - 1) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    }
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Export Button Card
         Button(
             onClick = { exportSummaryText(context, plainTextSummary) },
             shape = RoundedCornerShape(12.dp),

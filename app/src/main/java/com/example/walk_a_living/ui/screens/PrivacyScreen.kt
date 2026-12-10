@@ -37,7 +37,8 @@ import java.util.Locale
 fun PrivacyScreen(
     appState: AppState,
     viewModel: WalkViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scrollable: Boolean = true
 ) {
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
     val dateFormat = remember { SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()) }
@@ -81,12 +82,18 @@ fun PrivacyScreen(
         )
     }
 
-    Column(
-        modifier = modifier
+    val columnModifier = if (scrollable) {
+        modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
+    } else {
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
+    }
+
+    Column(modifier = columnModifier) {
         Text(
             text = "Privacy",
             style = MaterialTheme.typography.titleLarge.copy(
@@ -99,7 +106,7 @@ fun PrivacyScreen(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "No location, no documents or ID numbers stored, data stays on this device.",
+            text = "No location, no documents or ID numbers stored, data stays on this phone.",
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.primary
         )

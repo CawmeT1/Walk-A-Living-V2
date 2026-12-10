@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Walk a living — Father's Helper Desk</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --text-color: #f8fafc;
+      --text-mute: #94a3b8;
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --accent: #3b82f6;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.5;
+      padding: 16px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* BACKUP REMINDER BANNER */
+    .banner-backup {
+      background: linear-gradient(90deg, #065f46, #047857);
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    header {
+      background: var(--card-bg);
+      padding: 20px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    p.subtitle {
+      font-size: 0.85rem;
+      color: var(--text-mute);
+    }
+
+    .badge-privacy {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--primary);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid var(--primary);
+    }
+
+    nav.tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .tab-btn {
+      background: var(--card-bg);
+      color: var(--text-mute);
+      border: 1px solid var(--border);
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .section {
+      display: none;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.6);
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .stat-val {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .stat-lbl {
+      font-size: 0.75rem;
+      color: var(--text-mute);
+      font-weight: 600;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 12px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 0.95rem;
+      min-height: 48px;
+    }
+
+    button.btn {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 48px;
+      width: 100%;
+      font-size: 0.95rem;
+      transition: background 0.2s;
+    }
+
+    button.btn:hover {
+      background: var(--primary-dark);
+    }
+
+    button.btn-sec {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-color);
+    }
+
+    button.btn-danger {
+      background: var(--danger);
+    }
+
+    .request-item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .request-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+
+    .st-requested { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .st-booked { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .st-in_progress { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+    .st-printed { background: rgba(20, 184, 166, 0.2); color: #2dd4bf; }
+    .st-submitted { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+
+    .actions-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      min-height: 36px;
+      font-size: 0.8rem;
+      width: auto;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 12px;
+      background: #0f172a;
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* PIN OVERLAY */
+    #pin-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #0f172a;
+      z-index: 9999;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .pin-box {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PIN LOCK OVERLAY -->
+  <div id="pin-overlay">
+    <div class="pin-box">
+      <div style="font-size: 3rem; margin-bottom: 10px;">🔒</div>
+      <h2 style="font-size: 1.3rem; margin-bottom: 6px; color: var(--primary);">Walk a living Helper</h2>
+      <p id="pin-subtitle" style="font-size: 0.85rem; color: var(--text-mute); margin-bottom: 16px;">
+        Set a 4 to 6 digit PIN to access the Helper app.
+      </p>
+
+      <!-- HONEST SECURITY DISCLAIMER -->
+      <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid var(--warning); padding: 10px; border-radius: 10px; margin-bottom: 16px; text-align: left;">
+        <p style="font-size: 0.78rem; color: #fbbf24; font-weight: 600;">
+          💡 <strong>Honest Protection Note:</strong> "This PIN keeps casual viewers out. It is not full encryption."
+        </p>
+      </div>
+
+      <div id="pin-form-setup">
+        <div class="form-group">
+          <input type="password" id="pin-input-create" maxlength="6" placeholder="Enter 4 to 6 digit PIN" style="text-align: center; font-size: 1.2rem; letter-spacing: 4px;">
+        </div>
+        <div class="form-group">
+          <input type="password" id="pin-input-confirm" maxlength="6" placeholder="Confirm PIN" style="text-align: center; font-size: 1.2rem; letter-spacing: 4px;">
+        </div>
+        <button class="btn" onclick="handleSetupPin()">Set PIN & Start</button>
+      </div>
+
+      <div id="pin-form-verify" style="display: none;">
+        <div class="form-group">
+          <input type="password" id="pin-input-verify" maxlength="6" placeholder="Enter PIN" style="text-align: center; font-size: 1.2rem; letter-spacing: 4px;">
+        </div>
+        <button class="btn" onclick="handleVerifyPin()">Unlock App</button>
+      </div>
+
+      <p id="pin-error-msg" style="color: var(--danger); font-size: 0.85rem; font-weight: 700; margin-top: 12px; display: none;"></p>
+    </div>
+  </div>
+
+  <!-- PERSISTENT BACKUP REMINDER BANNER -->
+  <div class="banner-backup">
+    <span>💾 Data stays on this device. Back up every week.</span>
+    <button class="btn btn-sm btn-sec" style="background: rgba(255,255,255,0.2); border: none; color: #fff;" onclick="switchTab('settings')">⚙️ Backup Now</button>
+  </div>
+
+  <header>
+    <div>
+      <h1>Walk a living — Father's Helper Desk</h1>
+      <p class="subtitle">Lekgalong Application Assistance & Internet Service Manager</p>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <div class="badge-privacy">🔒 Offline & Local Only</div>
+      <button class="btn btn-sm btn-sec" onclick="lockApp()">🔒 Lock</button>
+    </div>
+  </header>
+
+  <!-- 6 MAIN TABS -->
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('queue')">📋 Help Desk</button>
+    <button class="tab-btn" onclick="switchTab('calendar')">📅 Calendar</button>
+    <button class="tab-btn" onclick="switchTab('vouchers')">🔑 Vouchers</button>
+    <button class="tab-btn" onclick="switchTab('pot')">🖨️ Pot</button>
+    <button class="tab-btn" onclick="switchTab('summary')">📊 Summary</button>
+    <button class="tab-btn" onclick="switchTab('settings')">⚙️ Settings</button>
+  </nav>
+
+  <!-- TAB 1: HELP DESK QUEUE -->
+  <section id="queue" class="section active">
+    <div class="grid-4">
+      <div class="stat-box">
+        <div class="stat-val" id="stat-attended">0</div>
+        <div class="stat-lbl">Attended Slots</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="stat-noshow" style="color: var(--danger);">0</div>
+        <div class="stat-lbl">No-shows</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="stat-noshow-pct">0.0%</div>
+        <div class="stat-lbl">No-show Rate</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="stat-total-slots">0</div>
+        <div class="stat-lbl">Total Booked Slots</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>+ Add Person Application Request</span>
+      </div>
+      <form id="form-request" onsubmit="handleAddRequest(event)">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+          <div class="form-group">
+            <label>First Name *</label>
+            <input type="text" id="req-fname" required placeholder="First name">
+          </div>
+          <div class="form-group">
+            <label>Phone Number (Optional)</label>
+            <input type="tel" id="req-phone" placeholder="e.g. 0821234567">
+          </div>
+          <div class="form-group">
+            <label>Guardian Phone (Optional, for under-18s)</label>
+            <input type="tel" id="req-gphone" placeholder="e.g. 0839876543">
+          </div>
+          <div class="form-group">
+            <label>Help Needed *</label>
+            <select id="req-type">
+              <option value="STUDY_APPLICATION">Study application</option>
+              <option value="JOB_SEARCH">Job search</option>
+              <option value="CV">CV</option>
+              <option value="PRINTING">Printing</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Target Institution / Employer</label>
+            <input type="text" id="req-target" placeholder="e.g. TVET College or Employer">
+          </div>
+          <div class="form-group">
+            <label>Deadline Date *</label>
+            <input type="date" id="req-deadline" required>
+          </div>
+          <div class="form-group">
+            <label>Book Slot (Date & Time)</label>
+            <input type="datetime-local" id="req-slot">
+          </div>
+          <div class="form-group">
+            <label>Notes (Optional)</label>
+            <input type="text" id="req-notes" placeholder="e.g. Preferred morning appointment">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top: 6px;">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="req-consent" checked style="width: 20px; height: 20px;">
+            <span>Consent noted (Person agreed to assistance request logging)</span>
+          </label>
+        </div>
+        <button type="submit" class="btn">+ Save Request</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Application Queue (Sorted by Nearest Deadline)</span>
+      </div>
+      <div class="filter-chips">
+        <div class="chip active" onclick="filterQueue(null, this)">All</div>
+        <div class="chip" onclick="filterQueue('REQUESTED', this)">Requested</div>
+        <div class="chip" onclick="filterQueue('BOOKED', this)">Booked</div>
+        <div class="chip" onclick="filterQueue('IN_PROGRESS', this)">In progress</div>
+        <div class="chip" onclick="filterQueue('PRINTED', this)">Printed</div>
+        <div class="chip" onclick="filterQueue('SUBMITTED', this)">Submitted</div>
+      </div>
+      <div id="queue-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CALENDAR -->
+  <section id="calendar" class="section">
+    <div class="card" style="border-color: var(--warning); background: rgba(245, 158, 11, 0.05);">
+      <div class="card-title" style="color: var(--warning);">
+        <span>⏰ REMINDER DUE: Closing within 14 days</span>
+      </div>
+      <div id="due-windows-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>+ Add Application Window / Closing Date</span>
+      </div>
+      <form onsubmit="handleAddWindow(event)">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+          <div class="form-group">
+            <label>Window Title *</label>
+            <input type="text" id="win-title" required placeholder="e.g. Health Bursary 2026">
+          </div>
+          <div class="form-group">
+            <label>Category *</label>
+            <select id="win-type">
+              <option value="INSTITUTION">Institution Window</option>
+              <option value="BURSARY">Bursary Deadline</option>
+              <option value="JOB">Job / Learnership Closing</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Institution or Employer *</label>
+            <input type="text" id="win-target" required placeholder="e.g. TVET Colleges or Dept of Health">
+          </div>
+          <div class="form-group">
+            <label>Opening Date</label>
+            <input type="date" id="win-start" required>
+          </div>
+          <div class="form-group">
+            <label>Closing Date *</label>
+            <input type="date" id="win-closing" required>
+          </div>
+        </div>
+        <button type="submit" class="btn">+ Save Application Window</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>All Application Windows & Affected People</span>
+      </div>
+      <div id="all-windows-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: VOUCHERS CODE VERIFIER -->
+  <section id="vouchers" class="section">
+    <div class="card">
+      <div class="card-title">
+        <span>🔑 Code Verification Scanner (SHA-256 Checksum)</span>
+      </div>
+      <p style="font-size: 0.85rem; color: var(--text-mute); margin-bottom: 12px;">
+        Verify customer service voucher codes and donation codes. Enforces Base32 SHA-256 checksums, 7-day expiry, and duplicate code rejection.
+      </p>
+      <div class="form-group">
+        <label>Customer Code</label>
+        <input type="text" id="verify-code-input" placeholder="e.g. PR05 312K 7QD9 XA2" style="text-transform: uppercase; font-family: monospace; font-size: 1.1rem; letter-spacing: 2px;">
+      </div>
+      <button class="btn" onclick="handleVerifyCode()">✓ Verify & Redeem Code</button>
+      <div id="verify-result-banner" style="margin-top: 14px; padding: 12px; border-radius: 10px; font-weight: 700; display: none;"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: PRINTING POT -->
+  <section id="pot" class="section">
+    <div class="grid-4">
+      <div class="stat-box">
+        <div class="stat-val" id="pot-steps">0</div>
+        <div class="stat-lbl">Total Steps Donated</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="pot-points">0 pts</div>
+        <div class="stat-lbl">Points Donated</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="pot-funded">0 / 1000</div>
+        <div class="stat-lbl">Pages Funded (Cap)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="pot-printed">0</div>
+        <div class="stat-lbl">Pages Printed</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Community Pot Status & Progress</span>
+      </div>
+      <p style="font-size: 0.9rem; color: var(--text-mute); margin-bottom: 8px;">
+        Funding progress against maximum budget cap (<span id="txt-cap-pages">1000</span> pages max @ R<span id="txt-cost-pg">0.50</span>/page):
+      </p>
+      <div class="progress-bar">
+        <div id="pot-bar-fill" class="progress-fill"></div>
+      </div>
+      <p style="font-size: 0.9rem; font-weight: 700; color: var(--primary); margin-top: 6px;">
+        Available Funded Pages Remaining to Print: <span id="txt-avail-pg">0</span> pages
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>🖨️ Mark Pages Printed (Deduct from Pot)</span>
+      </div>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 150px;">
+          <label>Pages Printed</label>
+          <input type="number" id="deduct-count" value="1" min="1">
+        </div>
+        <div style="flex: 2; min-width: 200px;">
+          <label>Link Applicant Request (Optional)</label>
+          <select id="deduct-req-select"></select>
+        </div>
+      </div>
+      <button class="btn" style="margin-top: 12px;" onclick="handleMarkPrinted()">Deduct & Mark Printed</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>⚙️ Printing Pot Rate & Budget Settings</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+        <div class="form-group">
+          <label>Steps Per Printed Page (Default 400)</label>
+          <input type="number" id="set-rate" value="400">
+        </div>
+        <div class="form-group">
+          <label>Budget Cap (Rands, Default R500)</label>
+          <input type="number" id="set-cap" value="500">
+        </div>
+        <div class="form-group">
+          <label>Cost Per Page (Rands, Default R0.50)</label>
+          <input type="number" step="0.01" id="set-cost" value="0.50">
+        </div>
+      </div>
+      <button class="btn btn-sec" onclick="handleSaveSettings()">Save Settings</button>
+    </div>
+  </section>
+
+  <!-- TAB 5: PILOT SUMMARY -->
+  <section id="summary" class="section">
+    <div class="card">
+      <div class="card-title">
+        <span>📊 Pilot Summary & Impact Overview</span>
+        <button class="btn btn-sm" onclick="exportSummary()">📤 Export Plain Text Summary</button>
+      </div>
+      <div class="grid-4" style="margin-top: 12px;">
+        <div class="stat-box">
+          <div class="stat-val" id="sum-registered">0</div>
+          <div class="stat-lbl">People Registered</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sum-inperson">0</div>
+          <div class="stat-lbl">Registered In Person</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sum-submitted">0</div>
+          <div class="stat-lbl">Submitted Applications</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="sum-printed-pgs">0</div>
+          <div class="stat-lbl">Pages Printed</div>
+        </div>
+      </div>
+      <div style="background: #0f172a; padding: 16px; border-radius: 12px; border: 1px solid var(--border);">
+        <pre id="summary-preview-text" style="white-space: pre-wrap; font-family: monospace; font-size: 0.85rem; color: var(--text-mute);"></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: SETTINGS, BACKUP & RESTORE -->
+  <section id="settings" class="section">
+    <div class="card">
+      <div class="card-title">
+        <span>💾 Backup & Restore Data</span>
+      </div>
+      <p style="font-size: 0.85rem; color: var(--text-mute); margin-bottom: 14px;">
+        Download a JSON backup of all requests, windows, pot stats, and settings to keep your data safe. Restore anytime.
+      </p>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <button class="btn" style="flex: 1; min-width: 180px;" onclick="downloadBackupJSON()">📥 Download Backup (JSON)</button>
+        <button class="btn btn-sec" style="flex: 1; min-width: 180px;" onclick="document.getElementById('file-restore-input').click()">📤 Restore from JSON File</button>
+        <input type="file" id="file-restore-input" accept=".json" style="display: none;" onchange="handleRestoreFile(event)">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>🔒 PIN Security Settings</span>
+      </div>
+      <p style="font-size: 0.85rem; color: var(--text-mute); margin-bottom: 12px;">
+        Change or reset your 4 to 6 digit Helper app access PIN.
+      </p>
+      <button class="btn btn-sec" onclick="resetPinPrompt()">Reset Helper PIN</button>
+    </div>
+
+    <div class="card" style="border-color: var(--danger);">
+      <div class="card-title" style="color: var(--danger);">
+        <span>🗑️ Clear All Local Data</span>
+      </div>
+      <p style="font-size: 0.85rem; color: var(--text-mute); margin-bottom: 12px;">
+        Permanently delete all local requests, windows, pot stats, and settings from this browser.
+      </p>
+      <button class="btn btn-danger" onclick="clearAllDataPrompt()">Clear All Local Data</button>
+    </div>
+  </section>
+
+  <script>
+    // CONFIG & CONSTANTS
+    const SECRET = 'LEKGALONG_PILOT_2026_SECRET';
+    const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const BASE_DATE_MILLIS = 1767225600000; // 2026-01-01
+    const STORAGE_KEY = 'stridebank:v1';
+    const PIN_KEY = 'stridebank:pin';
+    const PIN_LOCKOUT_KEY = 'stridebank:pin_lockout';
+
+    const DEFAULT_WINDOWS = [
+      {
+        id: 'win_may_01',
+        title: 'TVET & Trades National Intake 2026',
+        type: 'INSTITUTION',
+        institutionOrEmployer: 'TVET Colleges',
+        startDate: 1777507200000,
+        closingDate: 1780185600000,
+        description: 'Early intake window for vocational, diploma, and artisan certificate applications.'
+      },
+      {
+        id: 'win_june_01',
+        title: 'Provincial Health & Care Bursary',
+        type: 'BURSARY',
+        institutionOrEmployer: 'Provincial Health Trust',
+        startDate: 1780272000000,
+        closingDate: 1782777600000,
+        description: 'Full tuition and book allowance bursary for healthcare and community work qualifications.'
+      },
+      {
+        id: 'win_july_01',
+        title: 'Rustenburg Local Admin Youth Learnership',
+        type: 'JOB',
+        institutionOrEmployer: 'Rustenburg Admin',
+        startDate: 1782864000000,
+        closingDate: 1785456000000,
+        description: '12-month paid learnership program in municipal administration, IT support, and logistics.'
+      }
+    ];
+
+    let state = {
+      helpRequests: [],
+      applicationWindows: DEFAULT_WINDOWS,
+      give: 0,
+      stepsPerPrintedPage: 400,
+      budgetCapRand: 500,
+      costPerPageRand: 0.50,
+      totalPagesPrinted: 0,
+      vouchers: [],
+      usedCodes: []
+    };
+
+    let activeFilter = null;
+    let failedPinAttempts = 0;
+    let lockoutUntil = 0;
+    let inactivityTimer = null;
+
+    function savePinLockout() {
+      try {
+        localStorage.setItem(PIN_LOCKOUT_KEY, JSON.stringify({ failedPinAttempts, lockoutUntil }));
+      } catch (e) {
+        console.error("Error saving PIN lockout", e);
+      }
+    }
+
+    function loadPinLockout() {
+      try {
+        const raw = localStorage.getItem(PIN_LOCKOUT_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          failedPinAttempts = data.failedPinAttempts || 0;
+          lockoutUntil = data.lockoutUntil || 0;
+        }
+      } catch (e) {
+        console.error("Error loading PIN lockout", e);
+      }
+    }
+
+    // PIN SECURITY FUNCTIONS
+    async function hashPinWebCrypto(pin, saltHex) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(saltHex + ':' + pin);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function generateSaltHex() {
+      const array = new Uint8Array(16);
+      crypto.getRandomValues(array);
+      return Array.from(array).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function checkPinSetup() {
+      loadPinLockout();
+      const pinData = localStorage.getItem(PIN_KEY);
+      const err = document.getElementById('pin-error-msg');
+      if (pinData) {
+        document.getElementById('pin-form-setup').style.display = 'none';
+        document.getElementById('pin-form-verify').style.display = 'block';
+        document.getElementById('pin-subtitle').innerText = 'Enter your PIN to unlock the Helper app.';
+
+        if (Date.now() < lockoutUntil) {
+          const secs = Math.ceil((lockoutUntil - Date.now()) / 1000);
+          err.innerText = `Too many wrong tries. Locked for ${secs} seconds.`;
+          err.style.display = 'block';
+        }
+      } else {
+        document.getElementById('pin-form-setup').style.display = 'block';
+        document.getElementById('pin-form-verify').style.display = 'none';
+        document.getElementById('pin-subtitle').innerText = 'Set a 4 to 6 digit PIN on first run to protect Helper data.';
+      }
+    }
+
+    async function handleSetupPin() {
+      const pin = document.getElementById('pin-input-create').value.trim();
+      const confirm = document.getElementById('pin-input-confirm').value.trim();
+      const err = document.getElementById('pin-error-msg');
+      err.style.display = 'none';
+
+      if (pin.length < 4 || pin.length > 6 || !/^\d+$/.test(pin)) {
+        err.innerText = 'PIN must be 4 to 6 digits';
+        err.style.display = 'block';
+        return;
+      }
+
+      if (pin !== confirm) {
+        err.innerText = 'PINs do not match';
+        err.style.display = 'block';
+        return;
+      }
+
+      const salt = generateSaltHex();
+      const hash = await hashPinWebCrypto(pin, salt);
+      localStorage.setItem(PIN_KEY, JSON.stringify({ hash, salt }));
+      unlockApp();
+    }
+
+    async function handleVerifyPin() {
+      const err = document.getElementById('pin-error-msg');
+      err.style.display = 'none';
+
+      if (Date.now() < lockoutUntil) {
+        const secs = Math.ceil((lockoutUntil - Date.now()) / 1000);
+        err.innerText = `Too many wrong tries. Locked for ${secs} seconds.`;
+        err.style.display = 'block';
+        return;
+      }
+
+      const pin = document.getElementById('pin-input-verify').value.trim();
+      const pinDataRaw = localStorage.getItem(PIN_KEY);
+
+      if (!pinDataRaw) {
+        unlockApp();
+        return;
+      }
+
+      const { hash, salt } = JSON.parse(pinDataRaw);
+      const computedHash = await hashPinWebCrypto(pin, salt);
+
+      if (computedHash === hash) {
+        failedPinAttempts = 0;
+        lockoutUntil = 0;
+        savePinLockout();
+        document.getElementById('pin-input-verify').value = '';
+        unlockApp();
+      } else {
+        failedPinAttempts++;
+        document.getElementById('pin-input-verify').value = '';
+        if (failedPinAttempts >= 3) {
+          lockoutUntil = Date.now() + 60000;
+          err.innerText = 'Too many wrong tries. Locked for 60 seconds.';
+        } else {
+          err.innerText = `Incorrect PIN. ${3 - failedPinAttempts} attempt(s) remaining.`;
+        }
+        savePinLockout();
+        err.style.display = 'block';
+      }
+    }
+
+    function unlockApp() {
+      document.getElementById('pin-overlay').style.display = 'none';
+      resetInactivityTimer();
+    }
+
+    function lockApp() {
+      checkPinSetup();
+      document.getElementById('pin-overlay').style.display = 'flex';
+    }
+
+    function resetInactivityTimer() {
+      clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(() => {
+        lockApp();
+      }, 120000); // 2 minutes inactivity auto-lock
+    }
+
+    ['mousemove', 'keydown', 'touchstart', 'click'].forEach(evt => {
+      window.addEventListener(evt, () => {
+        if (document.getElementById('pin-overlay').style.display === 'none') {
+          resetInactivityTimer();
+        }
+      });
+    });
+
+    function resetPinPrompt() {
+      if (confirm("Reset Helper PIN? You will be prompted to set a new PIN.")) {
+        localStorage.removeItem(PIN_KEY);
+        lockApp();
+      }
+    }
+
+    // SHA-256 BASE32 CODE VERIFIER
+    function daysSinceBase(ts = Date.now()) {
+      const diff = Math.max(0, ts - BASE_DATE_MILLIS);
+      return Math.floor(diff / 86400000);
+    }
+
+    async function computeChecksum(payload) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(SECRET + payload);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashBytes = new Uint8Array(hashBuffer);
+
+      let bitBuffer = 0;
+      let bitCount = 0;
+      let str = '';
+
+      for (let b of hashBytes) {
+        bitBuffer = (bitBuffer << 8) | b;
+        bitCount += 8;
+        while (bitCount >= 5) {
+          const idx = (bitBuffer >>> (bitCount - 5)) & 0x1F;
+          str += ALPHABET[idx];
+          bitCount -= 5;
+        }
+      }
+      return str.substring(0, 4);
+    }
+
+    function formatIn4s(code) {
+      const clean = code.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      return clean.match(/.{1,4}/g)?.join(' ') || clean;
+    }
+
+    async function handleVerifyCode() {
+      const input = document.getElementById('verify-code-input').value.trim();
+      const banner = document.getElementById('verify-result-banner');
+      banner.style.display = 'block';
+
+      const clean = input.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+
+      if (clean.length < 11) {
+        banner.style.background = 'rgba(239, 68, 68, 0.2)';
+        banner.style.color = '#ef4444';
+        banner.innerText = '✕ Invalid Code Format!';
+        return;
+      }
+
+      if (state.usedCodes.includes(clean)) {
+        banner.style.background = 'rgba(239, 68, 68, 0.2)';
+        banner.style.color = '#ef4444';
+        banner.innerText = '✕ Code Already Used & Rejected!';
+        return;
+      }
+
+      const payload = clean.substring(0, clean.length - 4);
+      const checksum = clean.substring(clean.length - 4);
+      const expectedChecksum = await computeChecksum(payload);
+
+      if (checksum !== expectedChecksum) {
+        banner.style.background = 'rgba(239, 68, 68, 0.2)';
+        banner.style.color = '#ef4444';
+        banner.innerText = '✕ Invalid Checksum (Tampered Code)!';
+        return;
+      }
+
+      const currentDay = daysSinceBase();
+
+      if (payload.startsWith('D') && /^\d/.test(payload.substring(1))) {
+        // Donation Code
+        const pts = parseInt(payload.substring(1, 4)) || 0;
+        const expDay = parseInt(payload.substring(4, 7)) || 0;
+
+        if (currentDay > expDay) {
+          banner.style.background = 'rgba(239, 68, 68, 0.2)';
+          banner.style.color = '#ef4444';
+          banner.innerText = '✕ Donation Code Expired (Exceeded 7-day limit)!';
+          return;
+        }
+
+        state.give += pts;
+        state.usedCodes.push(clean);
+        saveState();
+
+        banner.style.background = 'rgba(16, 185, 129, 0.2)';
+        banner.style.color = '#34d399';
+        banner.innerText = `✓ Valid Donation Code! +${pts} pts added to Community Pot!`;
+        document.getElementById('verify-code-input').value = '';
+      } else {
+        // Voucher Code
+        const sCode = payload.substring(0, 2);
+        const qty = parseInt(payload.substring(2, 4)) || 1;
+        const expDay = parseInt(payload.substring(4, 7)) || 0;
+
+        if (currentDay > expDay) {
+          banner.style.background = 'rgba(239, 68, 68, 0.2)';
+          banner.style.color = '#ef4444';
+          banner.innerText = '✕ Service Voucher Expired (Exceeded 7-day limit)!';
+          return;
+        }
+
+        state.usedCodes.push(clean);
+        saveState();
+
+        banner.style.background = 'rgba(16, 185, 129, 0.2)';
+        banner.style.color = '#34d399';
+        banner.innerText = `✓ Valid Voucher Code! Service: ${sCode} (Qty ${qty}). Marked Used.`;
+        document.getElementById('verify-code-input').value = '';
+      }
+    }
+
+    // LOCAL STORAGE HANDLING
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const json = JSON.parse(raw);
+          state.helpRequests = json.helpRequests || [];
+          state.applicationWindows = (json.applicationWindows && json.applicationWindows.length) ? json.applicationWindows : DEFAULT_WINDOWS;
+          state.give = json.give || 0;
+          state.stepsPerPrintedPage = json.stepsPerPrintedPage || 400;
+          state.budgetCapRand = json.budgetCapRand || 500;
+          state.costPerPageRand = json.costPerPageRand || 0.50;
+          state.totalPagesPrinted = json.totalPagesPrinted || 0;
+          state.vouchers = json.vouchers || [];
+          state.usedCodes = json.usedCodes || [];
+        }
+      } catch (e) {
+        console.error("Error loading state:", e);
+      }
+      renderAll();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error("Error saving state:", e);
+      }
+      renderAll();
+    }
+
+    // BACKUP & RESTORE
+    function downloadBackupJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `walk_a_living_helper_backup_${new Date().toISOString().split('T')[0]}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    }
+
+    function handleRestoreFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const importedState = JSON.parse(e.target.result);
+          if (importedState && typeof importedState === 'object') {
+            state.helpRequests = importedState.helpRequests || [];
+            state.applicationWindows = importedState.applicationWindows || DEFAULT_WINDOWS;
+            state.give = importedState.give || 0;
+            state.stepsPerPrintedPage = importedState.stepsPerPrintedPage || 400;
+            state.budgetCapRand = importedState.budgetCapRand || 500;
+            state.costPerPageRand = importedState.costPerPageRand || 0.50;
+            state.totalPagesPrinted = importedState.totalPagesPrinted || 0;
+            state.vouchers = importedState.vouchers || [];
+            state.usedCodes = importedState.usedCodes || [];
+
+            saveState();
+            alert("✓ Data successfully restored from backup file!");
+          } else {
+            alert("✕ Invalid backup JSON file structure.");
+          }
+        } catch (err) {
+          alert("✕ Error parsing backup file: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllDataPrompt() {
+      if (confirm("Permanently clear all local data? This cannot be undone.")) {
+        localStorage.removeItem(STORAGE_KEY);
+        state = {
+          helpRequests: [],
+          applicationWindows: DEFAULT_WINDOWS,
+          give: 0,
+          stepsPerPrintedPage: 400,
+          budgetCapRand: 500,
+          costPerPageRand: 0.50,
+          totalPagesPrinted: 0,
+          vouchers: [],
+          usedCodes: []
+        };
+        saveState();
+        alert("All local data cleared!");
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+
+      const btns = document.querySelectorAll('.tab-btn');
+      btns.forEach(b => {
+        if (b.getAttribute('onclick').includes(tabId)) {
+          b.classList.add('active');
+        }
+      });
+    }
+
+    function renderAll() {
+      renderQueue();
+      renderPot();
+      renderCalendar();
+      renderSummary();
+    }
+
+    // QUEUE FUNCTIONS
+    function handleAddRequest(e) {
+      e.preventDefault();
+      const fname = document.getElementById('req-fname').value.trim();
+      const phone = document.getElementById('req-phone').value.trim();
+      const gphone = document.getElementById('req-gphone').value.trim();
+      const type = document.getElementById('req-type').value;
+      const target = document.getElementById('req-target').value.trim();
+      const deadline = new Date(document.getElementById('req-deadline').value).getTime();
+      const slotVal = document.getElementById('req-slot').value;
+      const slot = slotVal ? new Date(slotVal).getTime() : null;
+      const notes = document.getElementById('req-notes').value.trim();
+      const consent = document.getElementById('req-consent').checked;
+
+      if (!fname || !consent) {
+        alert("Please enter a first name and note consent.");
+        return;
+      }
+
+      const newReq = {
+        id: Date.now().toString(),
+        firstName: fname,
+        phone: phone,
+        guardianPhone: gphone,
+        helpNeeded: type,
+        institutionOrEmployer: target,
+        deadline: deadline,
+        slotTimestamp: slot,
+        attendance: 'PENDING',
+        consentNoted: consent,
+        status: slot ? 'BOOKED' : 'REQUESTED',
+        notes: notes,
+        createdAt: Date.now()
+      };
+
+      state.helpRequests.push(newReq);
+      saveState();
+      document.getElementById('form-request').reset();
+    }
+
+    function filterQueue(status, el) {
+      activeFilter = status;
+      document.querySelectorAll('.filter-chips .chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      renderQueue();
+    }
+
+    function renderQueue() {
+      const list = document.getElementById('queue-list');
+      list.innerHTML = '';
+
+      const reqs = state.helpRequests
+        .filter(r => !activeFilter || r.status === activeFilter)
+        .sort((a, b) => a.deadline - b.deadline);
+
+      const attended = state.helpRequests.filter(r => r.attendance === 'ATTENDED').length;
+      const noshow = state.helpRequests.filter(r => r.attendance === 'NO_SHOW').length;
+      const totalMarked = attended + noshow;
+      const pct = totalMarked > 0 ? ((noshow / totalMarked) * 100).toFixed(1) : "0.0";
+
+      document.getElementById('stat-attended').innerText = attended;
+      document.getElementById('stat-noshow').innerText = noshow;
+      document.getElementById('stat-noshow-pct').innerText = pct + '%';
+      document.getElementById('stat-total-slots').innerText = state.helpRequests.filter(r => r.slotTimestamp).length;
+
+      if (reqs.length === 0) {
+        list.innerHTML = `<p style="color: var(--text-mute); text-align: center; padding: 20px;">No requests match the selection.</p>`;
+        return;
+      }
+
+      reqs.forEach(req => {
+        const item = document.createElement('div');
+        item.className = 'request-item';
+        const dStr = new Date(req.deadline).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
+        const slotStr = req.slotTimestamp ? new Date(req.slotTimestamp).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+
+        item.innerHTML = `
+          <div class="request-header">
+            <div>
+              <strong style="font-size: 1.05rem;">${req.firstName}</strong>
+              <span style="font-size: 0.8rem; color: var(--primary); margin-left: 6px;">${req.helpNeeded.replace('_', ' ')}</span>
+            </div>
+            <select class="btn-sm" style="width: auto; padding: 4px 8px;" onchange="updateStatus('${req.id}', this.value)">
+              <option value="REQUESTED" ${req.status === 'REQUESTED' ? 'selected' : ''}>Requested</option>
+              <option value="BOOKED" ${req.status === 'BOOKED' ? 'selected' : ''}>Booked</option>
+              <option value="IN_PROGRESS" ${req.status === 'IN_PROGRESS' ? 'selected' : ''}>In progress</option>
+              <option value="PRINTED" ${req.status === 'PRINTED' ? 'selected' : ''}>Printed</option>
+              <option value="SUBMITTED" ${req.status === 'SUBMITTED' ? 'selected' : ''}>Submitted</option>
+            </select>
+          </div>
+          ${slotStr ? `
+            <div style="background: rgba(255,255,255,0.05); padding: 8px; border-radius: 6px; margin: 6px 0;">
+              <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+                <span>📅 Slot: ${slotStr}</span>
+                <strong style="color: ${req.attendance === 'ATTENDED' ? '#34d399' : (req.attendance === 'NO_SHOW' ? '#ef4444' : '#94a3b8')}">${req.attendance}</strong>
+              </div>
+              <div style="display: flex; gap: 6px; margin-top: 6px;">
+                <button class="btn btn-sm" style="background: #059669;" onclick="updateAttendance('${req.id}', 'ATTENDED')">✓ Attended</button>
+                <button class="btn btn-sm" style="background: #dc2626;" onclick="updateAttendance('${req.id}', 'NO_SHOW')">✕ No-show</button>
+              </div>
+            </div>
+          ` : ''}
+          <div style="font-size: 0.85rem; color: var(--text-mute);">
+            Target: <strong>${req.institutionOrEmployer || 'N/A'}</strong> | Deadline: <strong style="color: var(--danger);">${dStr}</strong>
+            ${req.phone ? `| Phone: ${req.phone}` : ''} ${req.guardianPhone ? `| Guardian: ${req.guardianPhone}` : ''}
+            ${req.notes ? `<br><span>Notes: ${req.notes}</span>` : ''}
+          </div>
+          <div class="actions-row">
+            ${(req.phone || req.guardianPhone) ? `
+              <button class="btn btn-sm" style="background: #25D366; color: #fff;" onclick="sendReminderPrompt('${req.id}')">💬 Send Reminder (WhatsApp/SMS)</button>
+            ` : ''}
+            <button class="btn btn-sm btn-danger" onclick="deleteRequest('${req.id}')">Delete</button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function updateStatus(id, st) {
+      const req = state.helpRequests.find(r => r.id === id);
+      if (req) { req.status = st; saveState(); }
+    }
+
+    function updateAttendance(id, att) {
+      const req = state.helpRequests.find(r => r.id === id);
+      if (req) { req.attendance = att; saveState(); }
+    }
+
+    function deleteRequest(id) {
+      if (confirm("Delete this request?")) {
+        state.helpRequests = state.helpRequests.filter(r => r.id !== id);
+        saveState();
+      }
+    }
+
+    function sendReminderPrompt(id) {
+      const req = state.helpRequests.find(r => r.id === id);
+      if (!req) return;
+
+      const slotText = req.slotTimestamp ? new Date(req.slotTimestamp).toLocaleString('en-ZA') : 'your appointment';
+      const personMsg = `Hello ${req.firstName}, this is a reminder for your application help desk slot on ${slotText} at Lekgalong Help Desk for ${req.helpNeeded.replace('_', ' ')}. Please reply if you need to reschedule.`;
+      const guardianMsg = `Hello, this is a reminder for ${req.firstName}'s application help desk slot on ${slotText} at Lekgalong Help Desk for ${req.helpNeeded.replace('_', ' ')}. Please reply if you need to reschedule.`;
+
+      let recipient = 'person';
+      if (req.phone && req.guardianPhone) {
+        recipient = confirm(`Send reminder to Person (${req.phone})? Click OK for Person, Cancel for Guardian (${req.guardianPhone})`) ? 'person' : 'guardian';
+      } else if (req.guardianPhone && !req.phone) {
+        recipient = 'guardian';
+      }
+
+      const phone = recipient === 'guardian' ? req.guardianPhone : (req.phone || req.guardianPhone);
+      const msg = recipient === 'guardian' ? guardianMsg : personMsg;
+
+      const useWhatsApp = confirm("Click OK to send via WhatsApp (wa.me) or Cancel for SMS");
+
+      const cleanPhone = phone.replace(/[^0-9]/g, '');
+      const formattedPhone = cleanPhone.startsWith('0') ? '27' + cleanPhone.substring(1) : cleanPhone;
+
+      if (useWhatsApp) {
+        const url = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`;
+        window.open(url, '_blank');
+      } else {
+        const smsUrl = `sms:${phone}?body=${encodeURIComponent(msg)}`;
+        window.open(smsUrl, '_blank');
+      }
+    }
+
+    function renderPot() {
+      const stepsPerPage = Math.max(100, state.stepsPerPrintedPage);
+      const pointsPerPage = Math.max(1, Math.floor(stepsPerPage / 100));
+      const maxCap = state.costPerPageRand > 0 ? Math.floor(state.budgetCapRand / state.costPerPageRand) : 1000;
+
+      const rawFunded = Math.floor(state.give / pointsPerPage);
+      const funded = Math.min(rawFunded, maxCap);
+      const avail = Math.max(0, funded - state.totalPagesPrinted);
+      const pct = ((funded / maxCap) * 100).toFixed(1);
+
+      document.getElementById('pot-steps').innerText = (state.give * 100).toLocaleString();
+      document.getElementById('pot-points').innerText = state.give + ' pts';
+      document.getElementById('pot-funded').innerText = `${funded} / ${maxCap}`;
+      document.getElementById('pot-printed').innerText = state.totalPagesPrinted;
+      document.getElementById('pot-bar-fill').style.width = pct + '%';
+      document.getElementById('txt-cap-pages').innerText = maxCap;
+      document.getElementById('txt-cost-pg').innerText = state.costPerPageRand.toFixed(2);
+      document.getElementById('txt-avail-pg').innerText = avail;
+
+      const sel = document.getElementById('deduct-req-select');
+      sel.innerHTML = `<option value="">General / Unlinked Printing</option>`;
+      state.helpRequests.forEach(r => {
+        sel.innerHTML += `<option value="${r.id}">${r.firstName} (${r.helpNeeded})</option>`;
+      });
+    }
+
+    function handleMarkPrinted() {
+      const count = parseInt(document.getElementById('deduct-count').value) || 1;
+      const reqId = document.getElementById('deduct-req-select').value;
+
+      const stepsPerPage = Math.max(100, state.stepsPerPrintedPage);
+      const pointsPerPage = Math.max(1, Math.floor(stepsPerPage / 100));
+      const maxCap = state.costPerPageRand > 0 ? Math.floor(state.budgetCapRand / state.costPerPageRand) : 1000;
+      const funded = Math.min(Math.floor(state.give / pointsPerPage), maxCap);
+      const avail = Math.max(0, funded - state.totalPagesPrinted);
+
+      if (count > avail) {
+        alert(`Cannot print ${count} pages. Only ${avail} funded pages available in pot!`);
+        return;
+      }
+
+      state.totalPagesPrinted += count;
+      if (reqId) {
+        const req = state.helpRequests.find(r => r.id === reqId);
+        if (req) req.status = 'PRINTED';
+      }
+      saveState();
+      alert(`${count} pages marked printed and deducted from pot!`);
+    }
+
+    function handleSaveSettings() {
+      state.stepsPerPrintedPage = parseInt(document.getElementById('set-rate').value) || 400;
+      state.budgetCapRand = parseFloat(document.getElementById('set-cap').value) || 500;
+      state.costPerPageRand = parseFloat(document.getElementById('set-cost').value) || 0.50;
+      saveState();
+      alert("Settings updated!");
+    }
+
+    function handleAddWindow(e) {
+      e.preventDefault();
+      const title = document.getElementById('win-title').value.trim();
+      const type = document.getElementById('win-type').value;
+      const target = document.getElementById('win-target').value.trim();
+      const start = new Date(document.getElementById('win-start').value).getTime();
+      const closing = new Date(document.getElementById('win-closing').value).getTime();
+
+      state.applicationWindows.push({
+        id: Date.now().toString(),
+        title: title,
+        type: type,
+        institutionOrEmployer: target,
+        startDate: start,
+        closingDate: closing,
+        description: '',
+        linkedRequestIds: []
+      });
+      saveState();
+      alert("Window added!");
+    }
+
+    function renderCalendar() {
+      const dueList = document.getElementById('due-windows-list');
+      const allList = document.getElementById('all-windows-list');
+      dueList.innerHTML = '';
+      allList.innerHTML = '';
+
+      const now = Date.now();
+      const fourteenDays = 14 * 86400000;
+
+      const due = state.applicationWindows.filter(w => (w.closingDate >= now && w.closingDate <= (now + fourteenDays)));
+
+      if (due.length === 0) {
+        dueList.innerHTML = `<p style="color: var(--text-mute); font-size: 0.85rem;">No windows closing in the next 14 days.</p>`;
+      } else {
+        due.forEach(w => {
+          const daysLeft = Math.max(0, Math.ceil((w.closingDate - now) / 86400000));
+          const affected = getAffected(w);
+          dueList.innerHTML += `
+            <div style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 8px; margin-bottom: 8px;">
+              <div style="display: flex; justify-content: space-between;">
+                <strong>${w.title}</strong>
+                <span style="color: var(--danger); font-weight: 800;">${daysLeft} days left!</span>
+              </div>
+              <p style="font-size: 0.8rem; color: var(--text-mute);">Target: ${w.institutionOrEmployer}</p>
+              <p style="font-size: 0.8rem; color: var(--primary); font-weight: 700; margin-top: 4px;">
+                Affected People (${affected.length}): ${affected.map(p => p.firstName + ' (' + p.status + ')').join(', ') || 'None'}
+              </p>
+            </div>
+          `;
+        });
+      }
+
+      state.applicationWindows.sort((a, b) => a.closingDate - b.closingDate).forEach(w => {
+        const affected = getAffected(w);
+        const startStr = new Date(w.startDate).toLocaleDateString('en-ZA');
+        const closeStr = new Date(w.closingDate).toLocaleDateString('en-ZA');
+
+        allList.innerHTML += `
+          <div class="request-item">
+            <div class="request-header">
+              <strong>${w.title}</strong>
+              <span class="status-badge st-booked">${w.type}</span>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-mute);">Target: ${w.institutionOrEmployer} | Window: ${startStr} to ${closeStr}</p>
+            <div style="background: rgba(255,255,255,0.05); padding: 8px; border-radius: 6px; margin-top: 8px; font-size: 0.8rem;">
+              <strong>👥 Affected People (${affected.length}):</strong> ${affected.map(p => p.firstName + ' [' + p.helpNeeded + ' - ' + p.status + ']').join(', ') || 'None'}
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function getAffected(win) {
+      return state.helpRequests.filter(r =>
+        (win.linkedRequestIds && win.linkedRequestIds.includes(r.id)) ||
+        (r.institutionOrEmployer && (
+          r.institutionOrEmployer.toLowerCase().includes(win.institutionOrEmployer.toLowerCase()) ||
+          win.institutionOrEmployer.toLowerCase().includes(r.institutionOrEmployer.toLowerCase())
+        ))
+      );
+    }
+
+    function renderSummary() {
+      const reqs = state.helpRequests;
+      const registered = reqs.length;
+      const inperson = reqs.filter(r => r.consentNoted).length;
+      const submitted = reqs.filter(r => r.status === 'SUBMITTED').length;
+      const printed = state.totalPagesPrinted;
+
+      document.getElementById('sum-registered').innerText = registered;
+      document.getElementById('sum-inperson').innerText = inperson;
+      document.getElementById('sum-submitted').innerText = submitted;
+      document.getElementById('sum-printed-pgs').innerText = printed;
+
+      const text = `
+Walk-a-Living Community Pilot Summary
+Lekgalong Free Application Service
+
+• People Registered: ${registered} (${inperson} registered in person)
+• Slot Attendance Rate: ${calculateAttendanceRate()}%
+• Requests at Submitted: ${submitted}
+• Pages Printed: ${printed}
+• Points Donated: ${state.give} pts
+• Total Steps Donated: ${(state.give * 100).toLocaleString()} steps
+
+Privacy Note: Aggregated locally on-device. Zero personal details included.
+      `.trim();
+
+      document.getElementById('summary-preview-text').innerText = text;
+    }
+
+    function calculateAttendanceRate() {
+      const att = state.helpRequests.filter(r => r.attendance === 'ATTENDED').length;
+      const noshow = state.helpRequests.filter(r => r.attendance === 'NO_SHOW').length;
+      const tot = att + noshow;
+      return tot > 0 ? ((att / tot) * 100).toFixed(1) : "0.0";
+    }
+
+    function exportSummary() {
+      const text = document.getElementById('summary-preview-text').innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        alert("Summary copied to clipboard!");
+      }).catch(() => {
+        alert(text);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('req-deadline').value = today;
+      document.getElementById('win-start').value = today;
+      document.getElementById('win-closing').value = today;
+
+      checkPinSetup();
+      loadState();
+    });
+  </script>
+</body>
+</html>

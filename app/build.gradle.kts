@@ -5,9 +5,7 @@ plugins {
 
 android {
     namespace = "com.example.walk_a_living"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.walk_a_living"
@@ -17,6 +15,21 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    flavorDimensions += "mode"
+
+    productFlavors {
+        create("customer") {
+            dimension = "mode"
+            applicationIdSuffix = ".customer"
+            manifestPlaceholders["appName"] = "Walk a living"
+        }
+        create("helper") {
+            dimension = "mode"
+            applicationIdSuffix = ".helper"
+            manifestPlaceholders["appName"] = "Walk a living Helper"
+        }
     }
 
     buildTypes {
@@ -47,6 +60,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+    implementation("androidx.security:security-crypto:1.1.0")
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
